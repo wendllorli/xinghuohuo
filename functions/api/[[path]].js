@@ -1,5 +1,6 @@
 const API_BASE = "https://duomiapi.com/v1";
 const BANANA_API_URL = "https://duomiapi.com/api/gemini/nano-banana-edit";
+const IMAGE_MODELS = ["gpt-image-2.5-flare", "gpt-image-2.5-sunburst"];
 const GROK_VIDEO_MODEL = "grok-video-1.5";
 const SESSION_COOKIE = "xh_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
@@ -173,11 +174,11 @@ async function createImageTask(request, env) {
 
   const body = await readJson(request);
   const prompt = String(body.prompt || "").trim();
-  const requestedModel = String(body.model || "gpt-image-2").trim();
+  const requestedModel = String(body.model || "gpt-image-2.5-flare").trim();
   const isBanana = requestedModel === "gemini-3.1-flash-image-preview";
   const model = isBanana
     ? validateEnum(requestedModel, ["gemini-3.1-flash-image-preview"], "暂不支持该 Banana2 模型。")
-    : requestedModel;
+    : validateEnum(requestedModel, IMAGE_MODELS, "暂不支持该图片模型。");
   const n = isBanana ? 1 : clampInt(body.n, 1, 4);
   const size = isBanana
     ? validateBananaImageSize(String(body.image_size || "1K"))

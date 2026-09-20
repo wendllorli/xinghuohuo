@@ -1053,7 +1053,8 @@
             <div class="field">
               <label for="model">模型</label>
               <select id="model" name="model" required>
-                <option value="gpt-image-2" selected>GPT2</option>
+                <option value="gpt-image-2.5-flare" selected>GPT Image 2.5 Flare（极速）</option>
+                <option value="gpt-image-2.5-sunburst">GPT Image 2.5 Sunburst（高级）</option>
               </select>
             </div>
             <div class="field">
@@ -1225,7 +1226,10 @@
       let generationMode = "image";
 
       const imageOptions = {
-        model: [{ value: "gpt-image-2", label: "GPT2" }],
+        model: [
+          { value: "gpt-image-2.5-flare", label: "GPT Image 2.5 Flare（极速）" },
+          { value: "gpt-image-2.5-sunburst", label: "GPT Image 2.5 Sunburst（高级）" },
+        ],
         size: [
           "auto",
           { value: "3840x2160", label: "4K" },

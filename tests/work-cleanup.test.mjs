@@ -32,7 +32,7 @@ function createDb() {
                   taskId: "task-1",
                   url: "https://cdn.example.com/image.png",
                   prompt: "fresh work",
-                  model: "gpt-image-2",
+                  model: "gpt-image-2.5-flare",
                   size: "1:1",
                   quality: "auto",
                   mediaType: "image",
