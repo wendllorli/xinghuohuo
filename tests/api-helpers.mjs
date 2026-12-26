@@ -1,4 +1,4 @@
-function createDb({ task } = {}) {
+function createDb({ task, work } = {}) {
   const statements = [];
   const user = {
     id: "user-1",
@@ -28,6 +28,8 @@ function createDb({ task } = {}) {
           if (sql.includes("FROM users WHERE id = ?")) return user;
           if (sql.includes("FROM usage_days")) return null;
           if (sql.includes("SELECT * FROM image_tasks")) return task;
+          if (sql.includes("FROM works WHERE id = ? AND user_id = ?") &&
+              this.args[0] === work?.id && this.args[1] === work?.userId) return work;
           return null;
         },
         async all() {

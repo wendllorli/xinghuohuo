@@ -47,6 +47,9 @@ export async function onRequest(context) {
         .all();
       return json({ works: works.results || [] });
     }
+    if (request.method === "GET" && path === "works/download") {
+      return await downloadWork(request, env, url.searchParams.get("id"));
+    }
     if (request.method === "POST" && path === "uploads/reference") {
       return await uploadReferenceImage(request, env);
     }
@@ -428,6 +431,67 @@ async function getUploadedFile(request, env, encodedKey) {
   headers.set("Cache-Control", `public, max-age=${REFERENCE_IMAGE_TTL_SECONDS}`);
   headers.set("ETag", object.httpEtag);
   return new Response(object.body, { headers });
+}
+
+// Only fetch provider URLs stored with the signed-in user's own generated work.
+async function downloadWork(request, env, id) {
+  const user = await requireUser(request, env);
+  if (!id) throw httpError(400, "缺少作品编号。");
+  const work = await env.DB.prepare("SELECT url, media_type AS mediaType FROM works WHERE id = ? AND user_id = ?")
+    .bind(id, user.id)
+    .first();
+  if (!work) throw httpError(404, "作品不存在或已过期。");
+
+  const unavailable = "原文件暂时无法下载，请稍后重试。";
+  const appHost = new URL(request.url).hostname;
+  let source = work.url;
+  let url;
+  for (let hop = 0; hop <= 3; hop++) {
+    let file;
+    try {
+      url = new URL(source, url);
+      if (url.protocol === "http:") url.protocol = "https:";
+      if (url.protocol !== "https:" || url.username || url.password || url.port ||
+          !/^(?:[a-z0-9-]+\.)+[a-z]{2,63}$/i.test(url.hostname) ||
+          /\.(?:local|internal|localhost|arpa)$/i.test(url.hostname) ||
+          url.hostname === appHost) {
+        throw new Error("Invalid media origin");
+      }
+      // Check each redirect separately and never pass session cookies or provider keys.
+      file = await fetch(url.href, { redirect: "manual", signal: request.signal });
+    } catch {
+      throw httpError(502, unavailable);
+    }
+    if ([301, 302, 303, 307, 308].includes(file.status) && file.headers.has("Location")) {
+      source = file.headers.get("Location");
+      await file.body?.cancel();
+      continue;
+    }
+    const video = work.mediaType === "video";
+    let type = file.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase();
+    if (type === "image/jpg") type = "image/jpeg";
+    if (!type || type === "application/octet-stream" || type === "binary/octet-stream") {
+      const ext = url.pathname.split(".").pop().toLowerCase();
+      type = video
+        ? ({ webm: "video/webm", mov: "video/quicktime" }[ext] || "video/mp4")
+        : ({ jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif", avif: "image/avif",
+             heic: "image/heic", heif: "image/heif" }[ext] || "image/png");
+    }
+    const supported = video ? /^video\/(mp4|webm|quicktime)$/ : /^image\/(jpeg|png|webp|gif|avif|heic|heif)$/;
+    if (file.status !== 200 || !file.body || !supported.test(type)) {
+      await file.body?.cancel();
+      throw httpError(502, unavailable);
+    }
+    return new Response(file.body, {
+      headers: {
+        "Content-Type": type,
+        "Content-Disposition": "attachment",
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  }
+  throw httpError(502, unavailable);
 }
 
 async function readTaskResponse(response, isBanana, fallback) {

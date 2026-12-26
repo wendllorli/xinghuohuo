@@ -212,8 +212,8 @@
       .image-card video { background: #121417; }
       .image-actions { gap: 10px; color: var(--muted); justify-content: space-between; font-size: 13px; }
       .gallery .image-card:only-child .image-actions { display: none; }
-      .image-actions a, .work-meta a { color: var(--accent); }
-      .image-actions a:hover, .work-meta a:hover { text-decoration: underline; text-underline-offset: 4px; }
+      .image-actions a, .work-meta :is(a, button) { color: var(--accent); }
+      .image-actions a:hover, .work-meta :is(a, button:enabled):hover { text-decoration: underline; text-underline-offset: 4px; }
 
       /* 280px on desktop. Both setting rows and the action stay in the same slots. */
       .form-panel {
@@ -250,8 +250,31 @@
       [data-mode=grok-video] .mode-switch::before { transform: translateX(300%); }
       .mode-option { justify-content: start; min-height: 44px; font-size: 15px; }
       .mode-option.is-active { color: var(--accent); font-weight: 600; }
-      .tasks { gap: 14px; font-size: 13px; color: var(--muted); }
+      .tasks { gap: 14px; margin-left: auto; font-size: 13px; color: var(--muted); white-space: nowrap; }
       #stopBtn { color: var(--error); }
+      #resetBtn {
+        flex: none;
+        color: var(--accent);
+        margin-right: -8px;
+        padding-inline: 10px;
+        gap: 6px;
+      }
+      #resetBtn:hover, #resetBtn:focus-visible { background: var(--tint); }
+      .reset-notice {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        position: absolute;
+        bottom: calc(100% + 8px);
+        right: 12px;
+        padding: 0 12px;
+        background: var(--surface);
+        color: var(--muted);
+        border-radius: 12px;
+        font-size: 13px;
+        box-shadow: var(--shadow);
+      }
+      #undoReset { color: var(--accent); font-weight: 600; }
       .composer {
         display: grid;
         grid-template-columns: minmax(0,1fr) minmax(440px,52.85%);
@@ -410,19 +433,23 @@
         background: var(--canvas);
       }
       #refreshWorksBtn { font-size: 14px; }
-      #refreshWorksBtn:focus-visible, .work-meta a:focus-visible { outline-offset: -1px; }
+      #refreshWorksBtn:focus-visible, .work-meta :is(a,button):focus-visible { outline-offset: -1px; }
       #emptyWorks { min-height: 100px; font-size: 13px; }
       .works-list { display: grid; gap: 32px; }
       .works-list .image-card { min-width: 0; }
       .works-list :is(img,video) { aspect-ratio: 16/9; }
       .work-meta {
         display: grid;
-        grid-template-columns: minmax(0,1fr) auto;
+        grid-template-columns: minmax(0,1fr) auto auto;
         align-items: center;
-        gap: 0 8px;
+        column-gap: 6px;
       }
       .work-prompt { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .work-meta a { grid-area: 1 / 2; font-size: 13px; }
+      .work-meta :is(a,button) { font-size: 13px; min-width: 32px; }
+      .work-meta .work-download { justify-content: end; min-width: 40px; }
+      .work-download[aria-busy=true] { cursor: progress; }
+      .work-error { grid-column: 1 / -1; font-size: 12px; color: var(--error); }
+      .work-error:not(:empty) { margin-top: 6px; }
       .work-info { grid-column: 1 / -1; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
       .shell:has(#authPanel:not(.hidden)) { --rail: clamp(232px, 19vw, 280px); }
       #authPanel { margin: 6px 0 24px; padding: 18px; background: var(--surface); border-radius: 18px; }
@@ -447,6 +474,8 @@
         .loader { animation: spin 1s linear infinite; }
         button, a, .settings .field { transition: background-color .14s ease-out, color .14s ease-out; }
         .mode-switch::before { transition: transform .19s cubic-bezier(.2,.75,.25,1); }
+        #resetBtn .icon { transition: transform .2s ease-out; }
+        #resetBtn:hover .icon { transform: rotate(-35deg); }
       }
       @keyframes spin { to { transform: rotate(360deg); } }
 
@@ -476,12 +505,14 @@
         .brand-desc { display: none; }
         .upload-control { gap: 8px; }
       }
+      @media (max-width: 1100px) {
+        .tasks:has(#stopBtn:not(.hidden)) .task-id { display: none; }
+      }
       @media (max-width: 1000px) {
         .composer { grid-template-columns: minmax(0,1fr) 406px; gap: 12px 16px; }
         .reference-tools { gap: 6px; }
         .upload-button { font-size: 14px; }
         .upload-status { font-size: 12px; }
-        .tasks:has(#stopBtn:not(.hidden)) .task-id { display: none; }
       }
       @media (max-width: 940px) {
         .shell {
@@ -529,8 +560,8 @@
         #openMedia { grid-area: preview; align-self: center; }
         .result-caption { grid-area: details; align-self: start; gap: 8px; white-space: nowrap; overflow-x: auto; }
         .form-panel { padding: 10px 16px 16px; }
-        .mode-bar { margin-bottom: 10px; }
-        .mode-switch { width: 100%; }
+        .mode-bar { margin-bottom: 10px; gap: 10px; }
+        .mode-switch { flex: 1; min-width: 0; }
         .mode-option { font-size: 14px; }
         .tasks { position: absolute; top: 55px; right: 16px; }
         .task-id { display: none; }
@@ -551,6 +582,9 @@
         .alert button { min-height: 40px; }
       }
       @media (max-width: 600px) {
+        #resetBtn { width: 44px; padding: 0; }
+        #resetBtn span { display: none; }
+        .mode-switch { grid-template-columns: repeat(4,max-content); justify-content: space-between; }
         h1 { font-size: 18px; gap: 6px; }
         h1 .icon { width: 23px; height: 23px; }
         h2 { font-size: 16px; }
@@ -739,6 +773,16 @@
           <div class="tasks">
             <span id="taskId" class="task-id">暂无后台任务</span>
             <button id="stopBtn" type="button" class="hidden" title="仅停止查询，不取消已提交的任务" disabled>停止全部查询</button>
+          </div>
+          <button id="resetBtn" type="button" aria-label="重置生成参数" title="清空提示词和参考图，恢复当前模式的默认参数">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M3 10a9 9 0 0 1 15.4-4.3L21 8M21 3v5h-5M21 14a9 9 0 0 1-15.4 4.3L3 16M3 21v-5h5"/>
+            </svg>
+            <span>重置</span>
+          </button>
+          <div id="resetNotice" class="reset-notice hidden">
+            <span role="status">已重置</span>
+            <button type="button" id="undoReset">撤销</button>
           </div>
         </div>
         <div class="composer">
@@ -935,6 +979,9 @@
       const profileSummary = document.querySelector("#profileSummary");
       const form = document.querySelector("#imageForm");
       const modeButtons = document.querySelectorAll("[data-generation-mode]");
+      const resetBtn = document.querySelector("#resetBtn");
+      const resetNotice = document.querySelector("#resetNotice");
+      const undoReset = document.querySelector("#undoReset");
       const submitBtn = document.querySelector("#submitBtn");
       const stopBtn = document.querySelector("#stopBtn");
       const errorBox = document.querySelector("#errorBox");
@@ -1008,6 +1055,8 @@
       let currentUser = null;
       let referenceImages = [];
       let uploadedReferenceImages = [];
+      let referenceUpload;
+      let undoTimer;
       let generationMode = "image";
 
       const imageOptions = {
@@ -1079,6 +1128,7 @@
       }
 
       function showError(message) {
+        if (message) dismissResetNotice();
         errorBox.textContent = message;
         errorBox.parentElement.classList.toggle("hidden", !message);
       }
@@ -1189,13 +1239,14 @@
         return uploadedReferenceImages.map((item) => item.url);
       }
 
-      async function uploadReferenceFile(file) {
+      async function uploadReferenceFile(file, signal) {
         if (!currentUser) throw new Error("请先登录后再上传参考图。");
         const formData = new FormData();
         formData.append("file", file);
         const data = await requestJson("/api/uploads/reference", {
           method: "POST",
           body: formData,
+          signal,
         });
         return {
           url: data.url,
@@ -1344,6 +1395,53 @@
         }
       }
 
+      function clearReferences() {
+        referenceUpload?.abort();
+        referenceUpload = null;
+        referenceFilesInput.disabled = false;
+        referenceFilesInput.value = "";
+        referenceImages = [];
+        uploadedReferenceImages = [];
+      }
+
+      function dismissResetNotice() {
+        clearTimeout(undoTimer);
+        resetNotice.classList.add("hidden");
+        undoReset.onclick = null;
+      }
+
+      resetBtn.addEventListener("click", () => {
+        const fields = Array.from(form.querySelectorAll("select, textarea, input:not([type=file])"),
+          (field) => [field, field.value]);
+        const references = uploadedReferenceImages;
+        const urls = referenceImages;
+        clearReferences();
+        form.reset();
+        showError("");
+        updateModeUI();
+        if (activeTasks.size) {
+          updateActiveStatus();
+        } else if (currentUser?.isMember && resultLoader.classList.contains("hidden")) {
+          setStatus(gallery.classList.contains("hidden") ? "可以生成" : "已保存到作品", "done");
+        }
+        if (!references.length && fields.every(([field, value]) => field.value === value)) return;
+
+        dismissResetNotice();
+        resetNotice.classList.remove("hidden");
+        undoReset.onclick = () => {
+          for (const [field, value] of fields) field.value = value;
+          updateModelLabel();
+          customSizeFields.classList.toggle("hidden", sizeSelect.value !== "custom");
+          uploadedReferenceImages = references;
+          referenceImages = urls;
+          renderReferencePreview();
+          dismissResetNotice();
+          resetBtn.focus({ preventScroll: true });
+        };
+        undoTimer = setTimeout(dismissResetNotice, 8000);
+      });
+      form.addEventListener("input", dismissResetNotice);
+
       function setResultLoading(isLoading) {
         const copy = getModeCopy();
         openMedia.classList.add("hidden");
@@ -1395,14 +1493,16 @@
             `;
           })
           .join("");
+        resultLoader.classList.add("hidden");
         gallery.classList.remove("hidden");
         emptyState.classList.add("hidden");
       }
 
       function renderWorks(works) {
         worksList.innerHTML = works
-          .map((work) => {
+          .map((work, index) => {
             const mediaType = work.mediaType || "image";
+            const label = mediaType === "video" ? "视频" : "图片";
             const src = escapeHtml(toMediaSrc(work.url));
             const prompt = escapeHtml(work.prompt || "未命名作品");
             const date = new Date(work.createdAt);
@@ -1418,8 +1518,11 @@
                 ${preview}
                 <div class="work-meta">
                   <div class="work-prompt" title="${prompt}">${prompt}</div>
-                  <div class="work-info">${mediaType === "video" ? "视频" : "图片"}${time ? ` · ${time}` : ""}${size ? ` · ${size}` : ""}</div>
-                  <a href="${src}" target="_blank" rel="noreferrer">预览</a>
+                  <a href="${src}" target="_blank" rel="noreferrer" aria-label="预览${label} ${index + 1}">预览</a>
+                  <button type="button" class="work-download" data-work-id="${escapeHtml(work.id || "")}"
+                    aria-label="下载${label} ${index + 1}">下载</button>
+                  <div class="work-info">${label}${time ? ` · ${time}` : ""}${size ? ` · ${size}` : ""}</div>
+                  <div class="work-error" role="alert"></div>
                 </div>
               </article>
             `;
@@ -1427,6 +1530,46 @@
           .join("");
         emptyWorks.classList.toggle("hidden", works.length > 0);
       }
+
+      worksList.addEventListener("click", async (event) => {
+        const button = event.target.closest(".work-download");
+        if (!button || button.disabled) return;
+        const meta = button.closest(".work-meta");
+        const error = meta.querySelector(".work-error");
+        const id = button.dataset.workId;
+        const src = meta.querySelector("a").href;
+        error.textContent = "";
+        button.disabled = true;
+        button.setAttribute("aria-busy", "true");
+        button.textContent = "下载中";
+        try {
+          const response = await fetch(src.startsWith("data:") ? src : `/api/works/download?id=${encodeURIComponent(id)}`);
+          if (!response.ok) {
+            const info = await response.json().catch(() => ({}));
+            error.textContent = info.message || "下载失败，请稍后重试。";
+            return;
+          }
+          const file = await response.blob();
+          const kind = file.type.split(";")[0];
+          const match = kind.match(/^(image|video)\/(jpeg|png|webp|gif|avif|heic|heif|mp4|webm|quicktime)$/);
+          if (!file.size || !match) throw new Error("Invalid media");
+          const ext = { jpeg: "jpg", quicktime: "mov" }[match[2]] || match[2];
+          const name = id.replace(/[^\w-]/g, "").slice(-18) || Date.now();
+          const link = document.createElement("a");
+          link.download = `兆煜AI-${match[1] === "video" ? "视频" : "图片"}-${name}.${ext}`;
+          link.href = URL.createObjectURL(file);
+          document.body.append(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+        } catch {
+          error.textContent = "下载失败，请稍后重试。";
+        } finally {
+          button.disabled = false;
+          button.removeAttribute("aria-busy");
+          button.textContent = "下载";
+        }
+      });
 
       async function loadWorks() {
         if (!currentUser) {
@@ -1538,8 +1681,8 @@
         activeTasks.forEach((task) => clearTimeout(task.timer));
         activeTasks.clear();
         updateTaskControls();
-        referenceImages = [];
-        uploadedReferenceImages = [];
+        dismissResetNotice();
+        clearReferences();
         renderReferencePreview();
         gallery.replaceChildren();
         openMedia.removeAttribute("href");
@@ -1551,6 +1694,7 @@
 
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
+        dismissResetNotice();
         showError("");
         if (!currentUser?.isMember) {
           showError("请先登录并等待管理员开通会员。");
@@ -1689,6 +1833,7 @@
 
       modeButtons.forEach((button) => {
         button.addEventListener("click", () => {
+          dismissResetNotice();
           generationMode = button.dataset.generationMode || "image";
           showError("");
           updateModeUI();
@@ -1696,6 +1841,8 @@
       });
 
       referenceFilesInput.addEventListener("change", async () => {
+        const upload = new AbortController();
+        referenceUpload = upload;
         try {
           const files = Array.from(referenceFilesInput.files || []);
           if (files.length > 0) {
@@ -1705,19 +1852,24 @@
             referenceFilesInput.disabled = true;
             setStatus("上传参考图中", "running");
             referenceFileStatus.textContent = `正在上传 ${files.length} 张图片...`;
-            const uploaded = await Promise.all(files.map(uploadReferenceFile));
+            const uploaded = await Promise.all(files.map((file) => uploadReferenceFile(file, upload.signal)));
+            if (upload.signal.aborted) return;
             uploadedReferenceImages = [...uploadedReferenceImages, ...uploaded];
             setStatus("参考图已上传", "done");
           }
           referenceImages = await collectReferenceImages();
           renderReferencePreview();
         } catch (error) {
+          if (upload.signal.aborted) return;
           renderReferencePreview();
           updateActiveStatus("上传失败", "error");
           showError(error.message);
         } finally {
-          referenceFilesInput.disabled = false;
-          referenceFilesInput.value = "";
+          if (referenceUpload === upload) {
+            referenceUpload = null;
+            referenceFilesInput.disabled = false;
+            referenceFilesInput.value = "";
+          }
         }
       });
 
