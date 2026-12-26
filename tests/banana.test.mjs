@@ -7,7 +7,7 @@ import { createEnv, createRequest } from "./api-helpers.mjs";
 const endpoint = "https://duomiapi.com/api/gemini/nano-banana";
 const model = "gemini-nano-banana-3";
 const prompt = "一张中文海报";
-const task = { id: "banana-1", model, prompt, media_type: "image", size: "1K", quality: "auto" };
+const task = { id: "banana-1", model, prompt, media_type: "image", size: "2K", quality: "auto" };
 
 function submit(env, params = {}) {
   return onRequest({ env, request: createRequest("/images/generations", { model, prompt, ...params }) });
@@ -17,7 +17,7 @@ function poll(env) {
   return onRequest({ env, request: createRequest("/tasks/banana-1", {}, "GET") });
 }
 
-test("Banana 3 creates a text-only task with defaults and consumes one image credit", async (t) => {
+test("Banana 3 defaults to 2K and consumes one image credit", async (t) => {
   const env = createEnv();
   const upstream = t.mock.method(globalThis, "fetch", async () =>
     Response.json({ code: 200, msg: "success", data: { task_id: task.id } }));
@@ -27,15 +27,24 @@ test("Banana 3 creates a text-only task with defaults and consumes one image cre
   assert.equal(url, endpoint);
   assert.equal(options.method, "POST");
   assert.equal(options.headers.Authorization, env.DUOMI_API_KEY);
-  assert.deepEqual(JSON.parse(options.body), { model, prompt, aspect_ratio: "auto", image_size: "1K" });
+  assert.deepEqual(JSON.parse(options.body), { model, prompt, aspect_ratio: "auto", image_size: "2K" });
   const insert = env.DB.statements.find(({ sql }) => sql.includes("INSERT INTO image_tasks"));
-  assert.deepEqual(insert.args.slice(0, 7), [task.id, "user-1", prompt, model, "1K", "auto", 1]);
+  assert.deepEqual(insert.args.slice(0, 7), [task.id, "user-1", prompt, model, "2K", "auto", 1]);
   const usage = env.DB.statements.filter(({ sql }) => sql.includes("UPDATE users SET used_total"));
   assert.equal(usage.length, 1);
   assert.equal(usage[0].args[0], 1);
 });
 
-test("Banana 3 sends multiple references and saves their association", async (t) => {
+test("Banana 3 rejects new 1K tasks before calling the provider or charging quota", async (t) => {
+  const env = createEnv();
+  const upstream = t.mock.method(globalThis, "fetch", async () => Response.json({}));
+  const response = await submit(env, { image_size: "1K" });
+  assert.equal(response.status, 400);
+  assert.equal(upstream.mock.callCount(), 0);
+  assert.equal(env.DB.statements.length, 0);
+});
+
+test("Banana 3 sends multiple references and saves their association at 4K", async (t) => {
   const env = createEnv();
   const upstream = t.mock.method(globalThis, "fetch", async () =>
     Response.json({ code: 200, data: { task_id: task.id } }));
@@ -75,8 +84,8 @@ test("Banana business errors and missing task IDs never consume quota", async (t
   assert.equal(env.DB.statements.length, 0);
 });
 
-test("Banana polling prefers state to numeric status and saves nested image results", async (t) => {
-  const env = createEnv({ task });
+test("Banana polling still saves nested image results for existing 1K tasks", async (t) => {
+  const env = createEnv({ task: { ...task, size: "1K" } });
   const image = "https://cdn.example.com/result.png";
   const upstream = t.mock.method(globalThis, "fetch", async () => Response.json({
     code: 200, msg: "success",
@@ -90,7 +99,7 @@ test("Banana polling prefers state to numeric status and saves nested image resu
   assert.deepEqual(result.images, [image]);
   const works = env.DB.statements.filter(({ sql }) => sql.includes("INTO works"));
   assert.equal(works.length, 1);
-  assert.deepEqual(works[0].args.slice(2, 6), [task.id, image, prompt, model]);
+  assert.deepEqual(works[0].args.slice(2, 7), [task.id, image, prompt, model, "1K"]);
 });
 
 test("failed Banana tasks return the provider message without creating a work", async (t) => {

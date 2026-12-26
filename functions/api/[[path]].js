@@ -180,7 +180,7 @@ async function createImageTask(request, env) {
   const isBanana = model === BANANA_MODEL;
   const n = isBanana ? 1 : clampInt(body.n, 1, 4);
   const size = isBanana
-    ? validateBananaImageSize(String(body.image_size || "1K"))
+    ? validateEnum(String(body.image_size || "2K"), ["2K", "4K"], "Banana 3 仅支持 2K 和 4K 分辨率。")
     : validateSize(String(body.size || "auto"));
   const bananaAspectRatio = isBanana ? validateBananaAspectRatio(String(body.aspect_ratio || "auto")) : "";
   const quality = isBanana ? "auto" : String(body.quality || "auto");
@@ -881,12 +881,6 @@ function validateSize(size) {
     throw httpError(400, "自定义尺寸像素预算必须在 655,360 到 8,294,400 之间。");
   }
   return size;
-}
-
-function validateBananaImageSize(imageSize) {
-  const sizes = new Set(["1K", "2K", "4K"]);
-  if (sizes.has(imageSize)) return imageSize;
-  throw httpError(400, "Banana 3 分辨率不正确。");
 }
 
 function validateBananaAspectRatio(aspectRatio) {
