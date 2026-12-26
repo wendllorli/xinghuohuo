@@ -4,993 +4,456 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>兆煜AI</title>
+    <script>
+      const themeKey = "xinghuohuo.theme";
+      const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
+      let chosenTheme;
+      try {
+        const stored = localStorage.getItem(themeKey);
+        if (stored === "light" || stored === "dark") chosenTheme = stored;
+      } catch { /* Storage may be disabled. */ }
+      document.documentElement.dataset.theme = chosenTheme || (systemTheme.matches ? "dark" : "light");
+    </script>
     <style>
       :root {
         color-scheme: light;
-        --bg: #f4f8f5;
-        --panel: #fbfffc;
-        --panel-strong: #ffffff;
-        --ink: #171d22;
-        --muted: #6b7a77;
-        --line: #d8e2da;
-        --accent: #0f766e;
-        --accent-strong: #064e3b;
-        --accent-soft: #e5f5ef;
-        --warm: #84cc16;
-        --danger: #b42318;
-        --warning: #a15c07;
-        --success: #16704b;
-        --shadow: 0 22px 70px rgba(15, 23, 42, 0.1);
-        --shadow-soft: 0 12px 32px rgba(15, 118, 110, 0.09);
+        --canvas: #f3f6f5;
+        --surface: #fff;
+        --input: #f7f9f8;
+        --ink: #142721;
+        --muted: #576964;
+        --line: #d8e2de;
+        --control: #bbc9c4;
+        --accent: #0b695c;
+        --accent-ink: #fff;
+        --tint: #e3f3ec;
+        --positive: #0b695c;
+        --error: #af2a25;
+        --pending: #925309;
+        --gutter: clamp(16px, 2vw, 32px);
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --canvas: #121417;
+        --surface: #191c20;
+        --input: #13161a;
+        --ink: #f4f5f7;
+        --muted: #adb6bf;
+        --line: #30353b;
+        --control: #495059;
+        --accent: #ffb877;
+        --accent-ink: #171b20;
+        --tint: #392d24;
+        --positive: #82d4ae;
+        --error: #ffa399;
+        --pending: var(--accent);
       }
 
-      * {
-        box-sizing: border-box;
-      }
-
+      * { box-sizing: border-box; scrollbar-color: var(--control) transparent; scrollbar-width: thin; }
       body {
         margin: 0;
-        min-height: 100vh;
-        overflow-x: hidden;
-        background:
-          radial-gradient(circle at 12% 16%, rgba(16, 185, 129, 0.1), transparent 28%),
-          radial-gradient(circle at 86% 78%, rgba(245, 158, 11, 0.075), transparent 26%),
-          linear-gradient(135deg, #f7faf8 0%, #f9fbfa 48%, #fcfbf7 100%),
-          var(--bg);
+        background: var(--canvas);
         color: var(--ink);
-        font-family:
-          Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
-          "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+        font: 14px/1.5 "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+        font-variant-numeric: tabular-nums;
       }
-
-      body::before,
-      body::after {
-        content: "";
-        position: fixed;
-        inset: 0;
-        pointer-events: none;
-      }
-
-      body::before {
-        z-index: -2;
-        background:
-          linear-gradient(
-            rgba(15, 118, 110, 0.014) 1px,
-            transparent 1px
-          ),
-          linear-gradient(
-            90deg,
-            rgba(15, 118, 110, 0.014) 1px,
-            transparent 1px
-          ),
-          linear-gradient(
-            115deg,
-            transparent 0%,
-            transparent 36%,
-            rgba(15, 118, 110, 0.028) 36.15%,
-            transparent 36.45%,
-            transparent 64%,
-            rgba(196, 122, 26, 0.022) 64.15%,
-            transparent 64.45%,
-            transparent 100%
-          );
-        background-size: 36px 36px, 36px 36px, auto;
-        mask-image: radial-gradient(circle at center, rgba(0, 0, 0, 0.62), transparent 78%);
-      }
-
-      body::after {
-        z-index: -1;
-        background:
-          radial-gradient(circle at -80px -110px, rgba(167, 243, 208, 0.18) 0 190px, transparent 250px),
-          radial-gradient(circle at calc(100% + 96px) 24px, rgba(153, 246, 228, 0.12) 0 160px, transparent 235px),
-          radial-gradient(circle at calc(100% + 80px) calc(100% + 120px), rgba(254, 243, 199, 0.24) 0 190px, transparent 270px),
-          radial-gradient(circle at -140px -120px, transparent 0 438px, rgba(15, 118, 110, 0.045) 439px 440px, transparent 441px 560px, rgba(15, 118, 110, 0.035) 561px 562px, transparent 563px 680px, rgba(15, 118, 110, 0.026) 681px 682px, transparent 683px),
-          radial-gradient(circle at calc(100% + 220px) calc(100% + 260px), transparent 0 578px, rgba(15, 118, 110, 0.032) 579px 580px, transparent 581px 760px, rgba(180, 83, 9, 0.045) 761px 762px, transparent 763px);
-        filter: blur(0);
-      }
-
-      button,
-      input,
-      textarea,
-      select {
-        font: inherit;
-      }
-
-      .shell {
-        position: relative;
-        z-index: 1;
-        width: min(1220px, calc(100vw - 32px));
-        margin: 0 auto;
-        padding: 24px 0 42px;
-      }
-
-      .topbar {
-        position: relative;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 28px;
-        margin-bottom: 22px;
-        padding: 30px;
-        overflow: hidden;
-        border: 1px solid rgba(255, 255, 255, 0.78);
-        border-radius: 8px;
-        background:
-          linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(250, 255, 252, 0.82)),
-          linear-gradient(110deg, rgba(15, 118, 110, 0.12), rgba(132, 204, 22, 0.08));
-        box-shadow: var(--shadow-soft);
-      }
-
-      .topbar::before {
-        content: "";
-        position: absolute;
-        inset: 0 auto 0 0;
-        width: 6px;
-        background: linear-gradient(180deg, var(--accent), #14b8a6, var(--warm));
-      }
-
-      .topbar > * {
-        position: relative;
-      }
-
-      h1 {
-        margin: 0;
-        font-size: clamp(30px, 4vw, 48px);
-        line-height: 1.05;
-        letter-spacing: 0;
-      }
-
-      .brand-logo-area {
-        display: flex;
-        align-items: center;
-        gap: 18px;
-      }
-
-      .brand-icon {
-        position: relative;
-        z-index: 0;
-        display: flex;
+      h1, h2 { margin: 0; font-size: 17px; font-weight: 600; }
+      button, input, select, textarea { font: inherit; color: inherit; }
+      button, a, summary, .upload-control {
+        display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 56px;
-        height: 56px;
-        flex: 0 0 56px;
-        border-radius: 16px;
-        background: linear-gradient(145deg, #047857 0%, #0f766e 48%, #0ea5a3 100%);
-        color: #fff;
-        box-shadow:
-          0 14px 32px rgba(15, 118, 110, 0.24),
-          inset 0 1px 0 rgba(255, 255, 255, 0.25);
-      }
-
-      .brand-icon::after {
-        content: "";
-        position: absolute;
-        inset: -6px;
-        border-radius: 20px;
-        background: linear-gradient(
-          135deg,
-          rgba(20, 184, 166, 0.26),
-          rgba(132, 204, 22, 0.14),
-          transparent 68%
-        );
-        filter: blur(14px);
-        opacity: 0.65;
-        z-index: -1;
-      }
-
-      .brand-icon svg {
-        width: 30px;
-        height: 30px;
-      }
-
-      .brand-title-wrap {
-        display: flex;
-        flex-direction: column;
         gap: 8px;
-      }
-
-      .brand-title {
-        position: relative;
-        display: inline-flex;
-        align-items: baseline;
-        gap: 12px;
-        margin: 0;
-        font-size: 40px;
-        line-height: 1;
-        font-weight: 950;
-        letter-spacing: 0.04em;
-        background: linear-gradient(
-          105deg,
-          #0f172a 0%,
-          #10201d 28%,
-          #0f766e 58%,
-          #16a34a 78%,
-          #0ea5a3 100%
-        );
-        -webkit-background-clip: text;
-        background-clip: text;
-        color: transparent;
-        text-shadow: 0 10px 28px rgba(15, 118, 110, 0.12);
-      }
-
-      .brand-title::after {
-        content: "";
-        position: absolute;
-        left: 2px;
-        bottom: -10px;
-        width: 96px;
-        height: 3px;
-        border-radius: 999px;
-        background: linear-gradient(
-          90deg,
-          rgba(15, 118, 110, 0.9) 0%,
-          rgba(20, 184, 166, 0.55) 48%,
-          rgba(132, 204, 22, 0.36) 76%,
-          transparent 100%
-        );
-        box-shadow:
-          0 0 14px rgba(20, 184, 166, 0.24),
-          0 0 28px rgba(132, 204, 22, 0.12);
-      }
-
-      .brand-name {
-        font-weight: 950;
-      }
-
-      .brand-ai {
-        position: relative;
-        font-size: 0.92em;
-        font-weight: 950;
-        letter-spacing: 0.1em;
-        background: linear-gradient(135deg, #0f766e 0%, #14b8a6 48%, #84cc16 100%);
-        -webkit-background-clip: text;
-        background-clip: text;
-        color: transparent;
-      }
-
-      .brand-ai::after {
-        content: "";
-        position: absolute;
-        right: -8px;
-        top: 3px;
-        width: 5px;
-        height: 5px;
-        border-radius: 999px;
-        background: #84cc16;
-        box-shadow:
-          0 0 8px rgba(132, 204, 22, 0.75),
-          0 0 16px rgba(20, 184, 166, 0.35);
-      }
-
-      .brand-desc {
-        margin: 0;
-        padding-top: 4px;
-        color: #6b7a77;
-        font-size: 14px;
-        line-height: 1.7;
-        letter-spacing: 0.01em;
-      }
-
-      .subtitle {
-        max-width: 720px;
-        margin: 12px 0 0;
-        color: var(--muted);
-        line-height: 1.75;
-      }
-
-      .status-pill,
-      .member-pill,
-      .info-pill {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        min-height: 38px;
-        padding: 8px 15px;
-        border: 1px solid rgba(14, 117, 105, 0.16);
-        border-radius: 999px;
-        background: rgba(255, 255, 255, 0.92);
-        color: var(--muted);
-        white-space: nowrap;
-        box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
-      }
-
-      .top-actions {
-        display: grid;
-        gap: 10px;
-        justify-items: end;
-      }
-
-      .profile-card {
-        min-width: min(100%, 420px);
-        border: 1px solid rgba(216, 226, 218, 0.96);
-        border-radius: 8px;
-        background:
-          linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(246, 253, 249, 0.92));
-        box-shadow: var(--shadow-soft);
-        padding: 20px;
-        margin-bottom: 22px;
-      }
-
-      .profile-head {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        margin-bottom: 12px;
-      }
-
-      .profile-title {
-        display: flex;
-        align-items: center;
-        gap: 9px;
-        font-size: 17px;
-        font-weight: 800;
-      }
-
-      .profile-title::before {
-        content: "";
-        width: 8px;
-        height: 22px;
-        border-radius: 999px;
-        background: var(--accent);
-      }
-
-      .profile-summary {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px;
-      }
-
-      .profile-card .actions {
-        margin-top: 12px;
-      }
-
-      .dot {
-        width: 9px;
-        height: 9px;
-        border-radius: 999px;
-        background: var(--muted);
-      }
-
-      .dot.running {
-        background: var(--warning);
-        box-shadow: 0 0 0 5px rgba(161, 92, 7, 0.12);
-      }
-
-      .dot.done {
-        background: var(--success);
-      }
-
-      .dot.error {
-        background: var(--danger);
-      }
-
-      .grid {
-        display: grid;
-        grid-template-columns: minmax(340px, 430px) minmax(0, 1fr);
-        gap: 22px;
-        align-items: start;
-      }
-
-      .panel {
-        border: 1px solid rgba(216, 226, 218, 0.96);
-        border-radius: 8px;
-        background:
-          linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(250, 255, 252, 0.96));
-        box-shadow: var(--shadow);
-        backdrop-filter: blur(14px);
-      }
-
-      .form-panel {
-        position: sticky;
-        top: 16px;
-        padding: 24px;
-      }
-
-      .result-panel {
-        min-height: 620px;
-        overflow: hidden;
-      }
-
-      .works-panel {
-        margin-top: 22px;
-      }
-
-      .auth-panel {
-        margin-bottom: 22px;
-        padding: 20px;
-      }
-
-      .section-title {
-        display: flex;
-        align-items: center;
-        gap: 9px;
-        margin: 0 0 16px;
-        font-size: 17px;
-        font-weight: 850;
-        color: #12181e;
-      }
-
-      .section-title::before {
-        content: "";
-        width: 8px;
-        height: 22px;
-        border-radius: 999px;
-        background: var(--accent);
-      }
-
-      .mode-switch {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 8px;
-        margin: 0 0 20px;
-        padding: 6px;
-        border: 1px solid rgba(14, 117, 105, 0.14);
-        border-radius: 8px;
-        background: linear-gradient(135deg, rgba(229, 245, 239, 0.88), rgba(255, 255, 255, 0.74));
-      }
-
-      .mode-option {
-        min-height: 46px;
-        border: 1px solid transparent;
+        padding: 0;
+        border: 0;
         border-radius: 6px;
-        background: transparent;
-        color: var(--accent-strong);
-        box-shadow: none;
-      }
-
-      .mode-option.is-active {
-        border-color: rgba(14, 117, 105, 0.18);
-        background: var(--panel-strong);
-        color: var(--ink);
-        box-shadow: 0 10px 20px rgba(15, 118, 110, 0.1);
-      }
-
-      .field {
-        display: grid;
-        gap: 8px;
-        margin-bottom: 16px;
-      }
-
-      label {
-        color: #26322f;
-        font-size: 13px;
-        font-weight: 780;
-      }
-
-      .hint {
+        background: none;
         color: var(--muted);
-        font-size: 12px;
-        line-height: 1.5;
+        min-height: 40px;
+        text-decoration: none;
+        font-weight: 500;
+        cursor: pointer;
       }
-
-      input,
-      textarea,
-      select {
-        width: 100%;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        background: var(--panel-strong);
-        color: var(--ink);
-        outline: none;
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
-        transition:
-          border-color 0.16s ease,
-          box-shadow 0.16s ease,
-          background 0.16s ease;
+      button:hover, a:hover, summary:hover { color: var(--accent); }
+      button:disabled { opacity: .58; cursor: not-allowed; }
+      button:not(:disabled):active { opacity: .8; }
+      :focus-visible, .reference-field:has(input:focus-visible) .upload-control {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
       }
-
-      input,
-      select {
-        min-height: 48px;
-        padding: 0 14px;
-      }
-
-      .readonly-field {
-        display: flex;
-        align-items: center;
-        min-height: 48px;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        background: linear-gradient(135deg, rgba(229, 245, 239, 0.62), rgba(255, 255, 255, 0.92));
-        color: var(--ink);
-        font-size: 16px;
-        font-weight: 400;
-        padding: 0 14px;
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
-      }
-
-      textarea {
-        min-height: 154px;
-        resize: vertical;
-        padding: 15px;
-        line-height: 1.65;
-      }
-
-      input:focus,
-      textarea:focus,
-      select:focus {
-        border-color: var(--accent);
-        box-shadow: 0 0 0 4px rgba(20, 108, 95, 0.12);
-      }
-
-      input[type="file"] {
-        padding: 10px 12px;
-        color: var(--muted);
-      }
-
-      .file-input {
+      ::selection { background: var(--accent); color: var(--accent-ink); }
+      .icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; flex: none; }
+      .icons, .file-input, .reference-field > label {
         position: absolute;
         width: 1px;
         height: 1px;
-        overflow: hidden;
-        clip: rect(0 0 0 0);
         clip-path: inset(50%);
-        white-space: nowrap;
-      }
-
-      .upload-control {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        min-height: 60px;
-        border: 1px dashed rgba(15, 118, 110, 0.26);
-        border-radius: 8px;
-        background: linear-gradient(135deg, rgba(229, 245, 239, 0.58), rgba(255, 255, 255, 0.92));
-        padding: 8px;
-      }
-
-      .upload-button {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-height: 42px;
-        border-radius: 6px;
-        background: #ffffff;
-        color: var(--accent-strong);
-        box-shadow: 0 8px 18px rgba(15, 118, 110, 0.08);
-        cursor: pointer;
-        font-weight: 750;
-        padding: 0 15px;
-        white-space: nowrap;
-      }
-
-      .upload-status {
-        min-width: 0;
-        color: var(--muted);
         overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
       }
+      .hidden { display: none !important; }
 
-      .row {
+      /* One grid for both themes. Only the palette changes. */
+      .shell {
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 12px;
+        height: 100vh;
+        height: 100dvh;
+        min-height: 610px;
+        grid-template-columns: minmax(0, 1fr) clamp(266px, 21.1vw, 356px);
+        grid-template-rows: 64px minmax(260px, 1fr) auto;
+        grid-template-areas: "head head" "result rail" "form rail";
       }
-
-      .actions {
-        display: flex;
-        gap: 10px;
-        margin-top: 20px;
-      }
-
-      button {
-        min-height: 44px;
-        border: 0;
-        border-radius: 8px;
-        padding: 0 16px;
-        cursor: pointer;
-        font-weight: 750;
-        transition:
-          transform 0.16s ease,
-          background 0.16s ease,
-          opacity 0.16s ease;
-      }
-
-      button:active {
-        transform: translateY(1px);
-      }
-
-      button:disabled {
-        cursor: not-allowed;
-        opacity: 0.58;
-      }
-
-      .primary {
-        flex: 1;
-        min-height: 50px;
-        background: linear-gradient(135deg, #0f766e, #047857 52%, #064e3b);
-        color: #fff;
-        box-shadow: 0 14px 28px rgba(15, 118, 110, 0.24);
-      }
-
-      .secondary {
-        min-height: 42px;
-        border: 1px solid rgba(15, 118, 110, 0.16);
-        background: var(--accent-soft);
-        color: var(--accent-strong);
-      }
-
-      .ghost {
-        min-height: 34px;
-        border: 1px solid var(--line);
-        background: rgba(255, 255, 255, 0.7);
-        color: var(--muted);
-      }
-
-      .reference-tools {
-        display: grid;
-        gap: 10px;
-      }
-
-      .reference-preview {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(82px, 1fr));
-        gap: 8px;
-      }
-
-      .reference-item {
+      .shell > *, .composer > *, .field { min-width: 0; }
+      .topbar, .mode-bar, .tasks, .themes, .status, .account, .works-head, .result-head,
+      .profile-summary, h1, .actions, .image-actions { display: flex; align-items: center; }
+      .topbar {
+        grid-area: head;
         position: relative;
-        overflow: hidden;
-        border-radius: 8px;
-        box-shadow: 0 8px 18px rgba(38, 44, 39, 0.08);
-      }
-
-      .reference-preview img {
-        width: 100%;
-        aspect-ratio: 1 / 1;
-        object-fit: cover;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        background: #eee7dc;
-      }
-
-      .reference-remove {
-        position: absolute;
-        top: 5px;
-        right: 5px;
-        display: grid;
-        place-items: center;
-        width: 24px;
-        min-height: 24px;
-        height: 24px;
-        border: 1px solid rgba(0, 0, 0, 0.12);
-        border-radius: 999px;
-        background: rgba(255, 255, 255, 0.92);
-        color: var(--danger);
-        padding: 0;
-        line-height: 1;
-        box-shadow: 0 6px 14px rgba(0, 0, 0, 0.12);
-      }
-
-      .custom-size {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 8px;
-      }
-
-      .result-head,
-      .works-head {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 14px;
-        padding: 20px 22px;
+        z-index: 2;
+        padding: 0 var(--gutter);
+        gap: 20px;
         border-bottom: 1px solid var(--line);
-        background:
-          linear-gradient(90deg, rgba(229, 245, 239, 0.82), rgba(255, 255, 255, 0.72));
-      }
-
-      .task-id {
-        min-width: 0;
-        color: var(--muted);
-        font-size: 13px;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        background: var(--surface);
         white-space: nowrap;
       }
-
-      .result-body,
-      .works-body {
-        padding: 22px;
-      }
-
-      .empty,
-      .empty-works {
+      h1 { gap: 10px; font-size: 21px; }
+      h1 .icon { width: 28px; height: 28px; color: var(--accent); }
+      .brand-desc { padding-left: 20px; border-left: 1px solid var(--line); color: var(--muted); font-size: 15px; }
+      .account { margin-left: auto; gap: 20px; min-width: 0; }
+      .profile-summary { color: var(--muted); gap: 24px; font-size: 13px; }
+      .profile-summary b { margin-left: 5px; color: var(--ink); font-size: 15px; font-weight: 600; }
+      #accountMenu { min-width: 0; }
+      summary { list-style: none; color: var(--ink); max-width: 100%; }
+      summary::-webkit-details-marker { display: none; }
+      #userEmail { max-width: 18vw; overflow: hidden; text-overflow: ellipsis; }
+      .account-menu {
+        position: absolute;
+        right: var(--gutter);
+        top: calc(100% - 4px);
         display: grid;
-        place-items: center;
-        min-height: 320px;
-        border: 1px dashed rgba(14, 117, 105, 0.26);
-        border-radius: 8px;
-        background:
-          linear-gradient(45deg, rgba(15, 118, 110, 0.045) 25%, transparent 25%),
-          linear-gradient(-45deg, rgba(132, 204, 22, 0.035) 25%, transparent 25%),
-          linear-gradient(135deg, rgba(255, 255, 255, 0.72), rgba(245, 253, 249, 0.82)),
-          var(--panel);
-        background-size: 28px 28px, 28px 28px, auto, auto;
-        color: var(--muted);
-        text-align: center;
-        padding: 28px;
+        width: min(320px, 92vw);
+        padding: 16px;
+        gap: 12px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        border: 1px solid var(--control);
+        background: var(--surface);
+        border-radius: 10px;
       }
+      #memberPill { color: var(--muted); }
+      #logoutBtn, #registerBtn { border: 1px solid var(--control); }
+      .themes { border: 1px solid var(--line); padding: 3px; border-radius: 10px; background: var(--input); }
+      .themes button { width: 40px; min-height: 32px; }
+      .themes [aria-pressed=true], .mode-option.is-active { color: var(--accent); background: var(--tint); }
+      .dot { display: inline-block; width: 7px; height: 7px; background: currentColor; border-radius: 50%; flex: none; }
+      .done { color: var(--positive); }
+      .running { color: var(--pending); }
+      .error, .alert { color: var(--error); }
+      #openAuth { display: none; }
 
-      .empty strong {
-        display: block;
-        margin-bottom: 10px;
-        color: var(--ink);
-        font-size: 20px;
-      }
-
-      .loader {
-        width: 42px;
-        height: 42px;
-        margin: 0 auto 14px;
-        border: 4px solid rgba(14, 117, 105, 0.14);
-        border-top-color: var(--accent);
-        border-radius: 999px;
-        animation: spin 0.9s linear infinite;
-      }
-
-      @keyframes spin {
-        to {
-          transform: rotate(360deg);
-        }
-      }
-
-      .gallery,
-      .works-list {
+      /* Full-frame image and video review */
+      .result-panel {
+        grid-area: result;
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-        gap: 16px;
+        grid-template-rows: 56px minmax(0,1fr);
+        padding: 0 var(--gutter);
       }
-
-      .image-card {
-        overflow: hidden;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        background: #fff;
-        box-shadow: 0 12px 28px rgba(15, 23, 42, 0.07);
-        transition:
-          transform 0.16s ease,
-          box-shadow 0.16s ease;
-      }
-
-      .image-card:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 18px 40px rgba(15, 118, 110, 0.12);
-      }
-
-      .image-card img {
-        display: block;
-        width: 100%;
-        aspect-ratio: 1 / 1;
-        object-fit: cover;
-        background: #eee7dc;
-      }
-
-      .image-card video {
-        display: block;
-        width: 100%;
-        aspect-ratio: 16 / 9;
-        object-fit: cover;
-        background: #12181e;
-      }
-
-      .image-actions,
-      .work-meta {
-        display: grid;
-        gap: 7px;
-        padding: 12px;
-        border-top: 1px solid var(--line);
-      }
-
-      .image-actions a {
-        display: inline-flex;
-        align-items: center;
+      .result-head { gap: 20px; }
+      .status { gap: 8px; font-size: 13px; color: var(--muted); }
+      #openMedia { margin-left: auto; font-size: 14px; }
+      .empty, #emptyWorks {
+        display: flex;
+        flex-direction: column;
         justify-content: center;
-        width: max-content;
-        min-height: 30px;
-        border-radius: 999px;
-        background: var(--accent-soft);
-        padding: 0 12px;
-        color: var(--accent-strong);
-        font-size: 13px;
-        font-weight: 750;
-        text-decoration: none;
-      }
-
-      .work-prompt {
-        display: -webkit-box;
-        min-height: 40px;
-        overflow: hidden;
-        color: var(--ink);
-        font-size: 13px;
-        line-height: 1.5;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 2;
-      }
-
-      .work-info {
+        text-align: center;
+        align-items: center;
         color: var(--muted);
-        font-size: 12px;
-        line-height: 1.45;
-      }
-
-      .log {
-        display: grid;
         gap: 8px;
-        margin-top: 16px;
         padding: 12px;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        background: rgba(255, 255, 255, 0.74);
-        color: var(--muted);
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-        font-size: 12px;
-        line-height: 1.5;
-        white-space: pre-wrap;
       }
-
-      .alert {
-        margin-top: 14px;
-        padding: 12px;
-        border-radius: 8px;
-        border: 1px solid rgba(180, 35, 24, 0.25);
-        background: rgba(180, 35, 24, 0.08);
-        color: var(--danger);
-        line-height: 1.55;
+      .empty { padding-bottom: 6vh; }
+      .empty strong { color: var(--ink); font-size: 18px; font-weight: 600; }
+      .canvas-icon { width: 76px; height: 64px; margin-bottom: 12px; stroke-width: 2; }
+      .canvas-icon use { color: var(--accent); fill: var(--canvas); }
+      .loader { width: 32px; height: 32px; border: 3px solid var(--control); border-top-color: var(--accent); border-radius: 50%; margin-bottom: 8px; }
+      .loader:not(.hidden) + .canvas-icon { display: none; }
+      @media (prefers-reduced-motion: no-preference) {
+        .loader { animation: spin 1s linear infinite; }
+        button, a { transition: background-color .14s ease-out, color .14s ease-out; }
       }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      .gallery { display: grid; gap: 8px 16px; grid-auto-rows: minmax(0,1fr); }
+      .gallery:has(:nth-child(2).image-card) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+      .gallery .image-card { display: grid; grid-template-rows: minmax(0,1fr) auto; min-height: 0; min-width: 0; }
+      .image-card img, .image-card video { width: 100%; display: block; object-fit: contain; }
+      .gallery :is(img,video) { height: 100%; min-height: 0; }
+      .image-actions { gap: 10px; color: var(--muted); justify-content: space-between; min-height: 44px; font-size: 13px; }
+      .caption { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .image-actions > :not(.caption) { flex: none; }
+      .gallery .image-card:only-child a { display: none; }
 
-      .hidden {
-        display: none !important;
+      /* Bottom controls */
+      .form-panel { grid-area: form; background: var(--surface); border-top: 1px solid var(--line); padding: 10px var(--gutter) 22px; }
+      .mode-bar, .works-head { justify-content: space-between; }
+      .mode-bar { margin-bottom: 12px; gap: 6px; }
+      .mode-switch { display: grid; grid-template-columns: repeat(4,1fr); width: min(440px, 68%); }
+      .mode-option { position: relative; font-size: 15px; min-height: 44px; }
+      .mode-option.is-active { font-weight: 600; }
+      .mode-option.is-active::after {
+        content: "";
+        position: absolute;
+        bottom: 0;
+        width: 32px;
+        height: 3px;
+        border-radius: 4px;
+        background: currentColor;
       }
+      .tasks { gap: 12px; font-size: 13px; color: var(--muted); }
+      #stopBtn { color: var(--error); }
+      .composer {
+        display: grid;
+        grid-template-columns: minmax(0,1fr) repeat(12, minmax(0, .08fr));
+        gap: 10px 12px;
+      }
+      .row, .reference-tools { display: contents; }
+      .composer .field { display: flex; flex-direction: column; gap: 6px; }
+      #referenceField { grid-area: 1 / 1 / 3 / 2; }
+      #qualityRow .field:first-child { grid-column: span 5; }
+      #qualityRow .field:nth-child(2) { grid-column: span 3; }
+      #outputFields .field:first-child { grid-column: span 2; }
+      #outputFields .field:last-child { grid-column: span 2; }
+      .form-panel[data-mode=image] #qualityRow .field:first-child { grid-column: span 6; }
+      .form-panel[data-mode=image] #qualityRow .field:last-child { grid-column: span 2; }
+      .form-panel[data-mode=banana] #outputFields .field:first-child { grid-column: span 4; }
+      .form-panel:is([data-mode=video],[data-mode=grok-video]) #qualityRow .field:first-child { grid-column: span 6; }
+      .form-panel:is([data-mode=video],[data-mode=grok-video]) #qualityRow .field:last-child { grid-column: span 6; }
+      :is(#videoFields,#grokVideoFields) .field { grid-column: span 4; }
+      .form-panel:is([data-mode=video],[data-mode=grok-video]) #outputFields .field:first-child { grid-column: span 4; }
+      .form-panel:is([data-mode=video],[data-mode=grok-video]) #referenceField { grid-row: 1 / 4; }
+      .field > label, .hint { color: var(--muted); font-size: 13px; font-weight: 500; }
+      input:not(.file-input), select, textarea, .readonly-field, .upload-control {
+        width: 100%;
+        min-width: 0;
+        background: var(--input);
+        color: var(--ink);
+        border: 1px solid var(--control);
+        border-radius: 6px;
+        padding: 0 10px;
+        min-height: 40px;
+        font-size: 15px;
+      }
+      .readonly-field { display: flex; align-items: center; color: var(--muted); }
+      textarea { flex: 1; resize: vertical; padding: 10px 12px; line-height: 1.6; caret-color: var(--accent); min-height: 86px; max-height: 28vh; }
+      textarea::placeholder { color: var(--muted); }
+      .custom-size { display: flex; gap: 6px; }
+      .reference-field { grid-column: 2 / span 6; }
+      .upload-control { position: relative; gap: 6px; font-size: 14px; justify-content: space-between; }
+      .upload-button { display: inline-flex; gap: 8px; align-items: center; cursor: pointer; flex-shrink: 0; }
+      .upload-button::after { position: absolute; content: ""; inset: 0; }
+      .upload-status { color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+      .reference-field:has(:disabled) .upload-control { opacity: .7; }
+      .reference-preview { display: flex; gap: 8px; overflow-x: auto; margin-top: 8px; }
+      .reference-item { position: relative; flex: none; }
+      .reference-item img { width: 64px; height: 64px; display: block; border-radius: 6px; object-fit: cover; }
+      .reference-remove { background: #121417cc; color: white; font-size: 20px; position: absolute; top: 0; right: 0; width: 24px; min-height: 24px; border-radius: 50%; }
+      .reference-remove:hover { color: white; }
+      .primary { font-weight: 600; color: var(--accent-ink); background: var(--accent); font-size: 15px; }
+      .primary:not(:disabled):hover { color: var(--accent-ink); filter: brightness(.94); }
+      #submitBtn { grid-column: span 6; align-self: start; }
+      .alert { grid-column: 1 / -1; overflow-wrap: anywhere; }
 
+      /* Account and independently scrollable history */
+      .rail { grid-area: rail; background: var(--surface); border-left: 1px solid var(--line); overflow-y: auto; }
+      #authPanel, .works-panel { padding: 0 24px; }
+      #authPanel { padding-block: 20px; border-bottom: 1px solid var(--line); }
+      #authForm { display: grid; gap: 12px; margin-top: 16px; }
+      #authForm .field { display: grid; gap: 6px; }
+      .actions { gap: 10px; }
+      .actions button { flex: 1; }
+      .works-head { height: 56px; background: var(--surface); position: sticky; top: 0; z-index: 1; }
+      #emptyWorks { min-height: 156px; font-size: 13px; }
+      .works-list { display: grid; gap: 20px; padding-bottom: 12px; }
+      .works-list:empty { display: none; }
+      .works-list .image-card { min-width: 0; }
+      .works-list :is(img,video) { aspect-ratio: 16/9; background: var(--canvas); border-radius: 4px; }
+      .work-meta { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 2px 8px; margin-top: 8px; }
+      .work-prompt { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .work-meta a { grid-area: 1 / 2 / 3 / 3; color: var(--accent); font-size: 13px; }
+      .work-info { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+
+      @media (min-width: 1031px) and (max-width: 1320px) {
+        .form-panel[data-mode=image] select { font-size: 14px; padding-inline: 6px; }
+        .form-panel .composer { grid-template-columns: minmax(0,.85fr) repeat(12,minmax(0,.09fr)); }
+      }
+      @media (max-width: 1180px) {
+        .brand-desc { display: none; }
+        .topbar, .account, .profile-summary { gap: 14px; }
+        .form-panel .composer { grid-template-columns: minmax(0,.65fr) repeat(12,minmax(0,.1fr)); column-gap: 8px; }
+        .mode-option { font-size: 14px; }
+        #authPanel, .works-panel { padding-inline: 16px; }
+        input:not(.file-input), select, .readonly-field { padding-inline: 6px; font-size: 14px; }
+        .upload-control { padding-inline: 8px; }
+        .upload-button { gap: 4px; }
+      }
+      @media (max-width: 1030px) {
+        .form-panel .composer { grid-template-columns: repeat(12,minmax(0,1fr)); }
+        .composer #referenceField { grid-area: auto / 1 / auto / -1; }
+        .reference-field { grid-column: 1 / span 6; }
+        textarea { min-height: 72px; }
+        .mode-switch { width: min(380px, 65%); }
+        .tasks { flex-wrap: wrap; justify-content: end; gap: 0 8px; }
+        .tasks:has(#stopBtn:not(.hidden)) .task-id { display: none; }
+        .shell { min-height: 680px; }
+      }
       @media (max-width: 860px) {
-        .topbar {
-          align-items: start;
-          flex-direction: column;
-        }
-
-        .brand-logo-area {
-          gap: 14px;
-        }
-
-        .brand-icon {
-          width: 48px;
-          height: 48px;
-          flex-basis: 48px;
-          border-radius: 14px;
-        }
-
-        .brand-icon svg {
-          width: 26px;
-          height: 26px;
-        }
-
-        .brand-title {
-          font-size: 32px;
-        }
-
-        .brand-title::after {
-          width: 78px;
-          bottom: -8px;
-        }
-
-        .brand-desc {
-          font-size: 13px;
-        }
-
-        .top-actions {
-          justify-items: start;
-        }
-
-        .grid {
-          grid-template-columns: 1fr;
-        }
-
-        .form-panel {
-          position: static;
-        }
-      }
-
-      @media (max-width: 560px) {
         .shell {
-          width: min(100vw - 20px, 1180px);
-          padding-top: 18px;
+          height: auto;
+          min-height: 100dvh;
+          grid-template-columns: minmax(0,1fr);
+          grid-template-rows: 56px auto auto auto 1fr;
+          grid-template-areas: "head" "auth" "result" "form" "works";
         }
-
-        .row,
-        .actions {
-          grid-template-columns: 1fr;
-          flex-direction: column;
-        }
-
-        .result-head,
-        .works-head {
-          align-items: start;
-          flex-direction: column;
-        }
+        .rail { display: contents; }
+        #authPanel { grid-area: auth; display: none; background: var(--surface); }
+        #authPanel.expanded { display: block; }
+        #openAuth { display: inline-flex; }
+        .works-panel { grid-area: works; margin-top: 12px; padding-bottom: max(16px,env(safe-area-inset-bottom)); background: var(--surface); }
+        .works-head { position: static; }
+        .works-list { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px 12px; }
+        .work-meta { margin-top: 4px; }
+        .work-info { line-height: 1.4; }
+        .result-panel { grid-template-rows: auto auto; }
+        .result-head { min-height: 48px; gap: 10px; }
+        .empty { min-height: clamp(148px,24vh,240px); padding-bottom: 16px; }
+        .empty strong { font-size: 16px; }
+        .empty span { font-size: 13px; }
+        .canvas-icon { height: 42px; width: 56px; margin-bottom: 2px; }
+        .gallery { grid-auto-rows: auto; }
+        .gallery .image-card { grid-template-rows: auto auto; }
+        .gallery :is(img,video) { height: auto; max-height: 44dvh; }
+        .image-actions { min-height: 36px; font-size: 12px; }
+        .themes { padding: 0; }
+        .themes button, summary, button, a, #submitBtn, select, .readonly-field, .upload-control, input:not(.file-input) { min-height: 44px; }
+        .themes button { width: 44px; }
+        .reference-remove::before { content: ""; position: absolute; inset: -4px -4px -16px -16px; }
+        .mode-bar { flex-wrap: wrap; }
+        .mode-switch { width: 100%; }
+        .tasks { display: none; }
+        .tasks:has(#stopBtn:not(.hidden)) { display: flex; width: 100%; justify-content: space-between; }
+        .tasks:has(#stopBtn:not(.hidden)) .task-id { display: inline; }
+        .form-panel { padding-block: 8px 16px; }
+        .reference-field { grid-column: 1/-1; }
+        #submitBtn { grid-column: 1/-1; min-height: 48px; }
+        .reference-preview { padding-block: 4px; }
+        .composer { gap: 12px 8px; }
+        textarea, input:not(.file-input), select { font-size: 16px; }
+        textarea { min-height: 86px; }
+        .profile-summary span:not(:first-child) { display: none; }
+        .account, .topbar { gap: 12px; }
+      }
+      @media (max-width: 600px) {
+        h1 { font-size: 18px; gap: 5px; }
+        h1 .icon { width: 23px; height: 23px; }
+        h2 { font-size: 16px; }
+        #userEmail, summary .dot { display: none; }
+        summary::before { content: "账户"; }
+        summary { gap: 2px; }
+        .status { flex: 1; font-size: 12px; }
+        .status .dot { display: none; }
+        #openMedia { font-size: 13px; gap: 4px; }
+        .profile-summary b { margin: 0; font-size: 13px; }
+        .account,.topbar { gap: 8px; }
+        .mode-option { font-size: 13px; }
+        .composer { gap: 12px 8px; }
+        .composer #referenceField { order: -2; }
+        .reference-field { order: -1; }
+        .form-panel[data-mode=image] #qualityRow .field:first-child { grid-column: span 12; }
+        .form-panel[data-mode=image] #qualityRow .field:last-child { grid-column: span 4; }
+        .form-panel[data-mode=image] #outputFields .field { grid-column: span 4; }
+        .work-info { font-size: 11px; }
+      }
+      @media (max-width: 380px) {
+        .profile-summary { display: none; }
+        .mode-switch { grid-template-columns: repeat(2,1fr); }
+        .form-panel[data-mode=banana] #qualityRow .field:first-child { grid-column: span 12; }
+        .form-panel[data-mode=banana] #qualityRow .field:last-child,
+        .form-panel[data-mode=banana] #outputFields .field:first-child { grid-column: span 6; }
+        .works-list { grid-template-columns: 1fr; }
       }
     </style>
   </head>
   <body>
+    <svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="spark" viewBox="0 0 24 24">
+        <path d="M10.5 3 13 10l7 2.5-7 2.5-2.5 7L8 15l-7-2.5L8 10zM19 1v6m-3-3h6"/>
+      </symbol>
+    </svg>
     <main class="shell">
       <header class="topbar">
-        <div class="brand-logo-area">
-          <div class="brand-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none">
-              <path
-                d="M12 2.5L13.8 8.2L19.5 10L13.8 11.8L12 17.5L10.2 11.8L4.5 10L10.2 8.2L12 2.5Z"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linejoin="round"
-              />
-              <path
-                d="M18.5 14.5L19.4 17.1L22 18L19.4 18.9L18.5 21.5L17.6 18.9L15 18L17.6 17.1L18.5 14.5Z"
-                stroke="currentColor"
-                stroke-width="1.6"
-                stroke-linejoin="round"
-              />
+        <h1><svg class="icon" aria-hidden="true"><use href="#spark"/></svg>兆煜 AI</h1>
+        <span class="brand-desc">图片 / 视频工作台</span>
+        <div class="account">
+          <div id="profileSummary" class="profile-summary"></div>
+          <button type="button" id="openAuth" aria-controls="authPanel">登录 / 注册</button>
+          <details id="accountMenu" class="hidden">
+            <summary aria-label="个人信息">
+              <span class="dot" id="membershipDot"></span>
+              <span id="userEmail"></span>
+              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+            </summary>
+            <div class="account-menu">
+              <strong id="accountEmail"></strong>
+              <span id="memberPill"></span>
+              <button type="button" id="logoutBtn">退出</button>
+            </div>
+          </details>
+        </div>
+        <div class="themes" role="group" aria-label="日夜模式">
+          <button type="button" data-appearance="light" aria-label="日间模式" title="日间模式">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="4"/><path d="M12 1.5v3m0 15v3M1.5 12h3m15 0h3M4.6 4.6l2.1 2.1m10.6 10.6 2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/>
             </svg>
-          </div>
-          <div class="brand-title-wrap">
-            <h1 class="brand-title">
-              <span class="brand-name">兆煜</span>
-              <span class="brand-ai">AI</span>
-            </h1>
-            <p class="brand-desc">智能图片 / 视频生成工作台</p>
-          </div>
+          </button>
+          <button type="button" data-appearance="dark" aria-label="夜间模式" title="夜间模式">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M21 14a9.3 9.3 0 0 1-11-11 9.3 9.3 0 1 0 11 11Z"/>
+            </svg>
+          </button>
         </div>
       </header>
 
-      <section id="authPanel" class="profile-card">
-        <div class="profile-head">
-          <div class="profile-title">个人信息</div>
-          <button id="logoutBtn" class="ghost hidden" type="button">退出</button>
+      <section class="result-panel" aria-label="生成结果">
+        <div class="result-head">
+          <h2>生成结果</h2>
+          <span class="status" role="status">
+            <span id="statusDot" class="dot"></span><span id="statusText">待登录</span>
+          </span>
+          <a id="openMedia" class="hidden" target="_blank" rel="noreferrer">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg>
+            <span>预览原图</span>
+          </a>
         </div>
-        <div class="status-pill hidden" aria-live="polite">
-          <span id="statusDot" class="dot"></span>
-          <span id="statusText">待登录</span>
+        <div id="emptyState" class="empty">
+          <div id="resultLoader" class="loader hidden"></div>
+          <svg class="canvas-icon icon" viewBox="0 0 84 68" aria-hidden="true">
+            <rect x="7" y="12" width="64" height="48" rx="6"/>
+            <circle cx="23" cy="27" r="5"/>
+            <path d="m8 51 15-12 11 9 16-17 21 20"/>
+            <use href="#spark" x="54" y="0" width="28" height="28"/>
+          </svg>
+          <strong id="emptyTitle"></strong>
+          <span id="emptyDescription"></span>
         </div>
-        <div id="memberPill" class="member-pill hidden">未登录</div>
-        <div id="profileSummary" class="profile-summary"></div>
-        <form id="authForm">
-          <div class="row">
-            <div class="field">
-              <label for="email">邮箱</label>
-              <input id="email" name="email" type="email" autocomplete="email" required />
-            </div>
-            <div class="field">
-              <label for="password">密码</label>
-              <input
-                id="password"
-                name="password"
-                type="password"
-                autocomplete="current-password"
-                minlength="8"
-                required
-              />
-            </div>
-          </div>
-          <div class="actions">
-            <button id="loginBtn" class="primary" type="submit" data-mode="login">登录</button>
-            <button id="registerBtn" class="secondary" type="button">注册</button>
-          </div>
-          <div id="authMessage" class="hint"></div>
-        </form>
+        <div id="gallery" class="gallery hidden"></div>
       </section>
 
-      <section class="grid">
-        <form id="imageForm" class="panel form-panel">
-          <h2 class="section-title">生成参数</h2>
-
-          <div class="mode-switch" role="tablist" aria-label="生成类型">
+      <form id="imageForm" class="form-panel" aria-label="生成参数">
+        <div class="mode-bar">
+          <div class="mode-switch" role="group" aria-label="生成类型">
             <button
               class="mode-option is-active"
               type="button"
               data-generation-mode="image"
-              aria-selected="true"
+              aria-pressed="true"
             >
               图片生成
             </button>
@@ -998,7 +461,7 @@
               class="mode-option"
               type="button"
               data-generation-mode="banana"
-              aria-selected="false"
+              aria-pressed="false"
             >
               BANANA
             </button>
@@ -1006,7 +469,7 @@
               class="mode-option"
               type="button"
               data-generation-mode="video"
-              aria-selected="false"
+              aria-pressed="false"
             >
               视频生成
             </button>
@@ -1014,12 +477,17 @@
               class="mode-option"
               type="button"
               data-generation-mode="grok-video"
-              aria-selected="false"
+              aria-pressed="false"
             >
               Grok 视频
             </button>
           </div>
-
+          <div class="tasks">
+            <span id="taskId" class="task-id">暂无后台任务</span>
+            <button id="stopBtn" type="button" class="hidden" title="仅停止查询，不取消已提交的任务" disabled>停止全部查询</button>
+          </div>
+        </div>
+        <div class="composer">
           <div id="referenceField" class="field">
             <label for="prompt">提示词</label>
             <textarea
@@ -1028,25 +496,6 @@
               required
               placeholder="一张电影质感的未来城市夜景，雨后街道反射霓虹灯光，细节丰富"
             ></textarea>
-          </div>
-
-          <div class="field">
-            <label for="referenceFiles">参考图</label>
-            <div class="reference-tools">
-              <input
-                class="file-input"
-                id="referenceFiles"
-                name="referenceFiles"
-                type="file"
-                accept="image/*"
-                multiple
-              />
-              <div class="upload-control">
-                <label class="upload-button" for="referenceFiles">上传图片</label>
-                <span id="referenceFileStatus" class="upload-status">未选择图片</span>
-              </div>
-              <div id="referencePreview" class="reference-preview hidden"></div>
-            </div>
           </div>
 
           <div id="qualityRow" class="row">
@@ -1120,7 +569,7 @@
             </div>
           </div>
 
-          <div class="row">
+          <div class="row" id="outputFields">
             <div class="field">
               <label for="quality">质量</label>
               <select id="quality" name="quality">
@@ -1136,43 +585,76 @@
             </div>
           </div>
 
-          <div class="actions">
-            <button id="submitBtn" class="primary" type="submit">生成图片</button>
-            <button id="stopBtn" class="secondary hidden" type="button" disabled>
-              停止全部查询
-            </button>
+          <div class="reference-field">
+            <label for="referenceFiles">参考图</label>
+            <div class="reference-tools">
+              <input
+                class="file-input"
+                id="referenceFiles"
+                name="referenceFiles"
+                type="file"
+                accept="image/*"
+                multiple
+              />
+              <div class="upload-control">
+                <label class="upload-button" for="referenceFiles">
+                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-6 6 6-6 6 6M3 14v6h18v-6"/></svg>
+                  上传参考图
+                </label>
+                <span id="referenceFileStatus" class="upload-status">未选择图片</span>
+              </div>
+              <div id="referencePreview" class="reference-preview hidden"></div>
+            </div>
           </div>
-          <div id="errorBox" class="alert hidden"></div>
-        </form>
 
-        <section class="panel result-panel" aria-live="polite">
-          <div class="result-head">
-            <h2 class="section-title" style="margin: 0">生成结果</h2>
-            <div id="taskId" class="task-id">暂无任务</div>
-          </div>
-          <div class="result-body">
-            <div id="emptyState" class="empty">
-              <div>
-                <div id="resultLoader" class="loader hidden"></div>
-                <strong id="emptyTitle">等待第一张图</strong>
-                <span id="emptyDescription">登录并提交后，生成结果会显示在这里并保存到作品。</span>
+          <button id="submitBtn" class="primary" type="submit" disabled>
+            <svg class="icon" aria-hidden="true"><use href="#spark"/></svg>
+            <span>生成图片</span>
+          </button>
+          <div id="errorBox" role="alert" class="alert hidden"></div>
+        </div>
+      </form>
+
+      <aside class="rail" aria-label="账号与作品">
+        <section id="authPanel" aria-label="账号登录">
+          <h2>登录工作台</h2>
+          <form id="authForm">
+            <div class="row">
+              <div class="field">
+                <label for="email">邮箱</label>
+                <input id="email" name="email" type="email" autocomplete="email" required />
+              </div>
+              <div class="field">
+                <label for="password">密码</label>
+                <input
+                  id="password"
+                  name="password"
+                  type="password"
+                  autocomplete="current-password"
+                  minlength="8"
+                  required
+                />
               </div>
             </div>
-            <div id="gallery" class="gallery hidden"></div>
-          </div>
+            <div class="actions">
+              <button id="loginBtn" class="primary" type="submit" data-mode="login">登录</button>
+              <button id="registerBtn" class="secondary" type="button">注册</button>
+            </div>
+            <div id="authMessage" role="status" class="hint"></div>
+          </form>
         </section>
-      </section>
-
-      <section class="panel works-panel" aria-live="polite">
-        <div class="works-head">
-          <h2 class="section-title" style="margin: 0">作品</h2>
-          <button id="refreshWorksBtn" class="secondary" type="button">刷新作品</button>
-        </div>
-        <div class="works-body">
+        <section class="works-panel" aria-label="作品">
+          <div class="works-head">
+            <h2>作品</h2>
+            <button id="refreshWorksBtn" type="button">
+              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-2 7M20 4v6h-6"/></svg>
+              <span>刷新作品</span>
+            </button>
+          </div>
           <div id="worksList" class="works-list"></div>
-          <div id="emptyWorks" class="empty-works">你的生成作品会保存在这里。</div>
-        </div>
-      </section>
+          <div id="emptyWorks">生成的图片和视频会保存在这里。</div>
+        </section>
+      </aside>
     </main>
 
     <script>
@@ -1218,6 +700,45 @@
       const videoFields = document.querySelector("#videoFields");
       const grokVideoFields = document.querySelector("#grokVideoFields");
       const grokDurationSelect = document.querySelector("#grokDuration");
+
+      const openMedia = document.querySelector("#openMedia");
+      const authPanel = document.querySelector("#authPanel");
+      const openAuth = document.querySelector("#openAuth");
+      const accountMenu = document.querySelector("#accountMenu");
+      const themeButtons = document.querySelectorAll("[data-appearance]");
+
+      function applyTheme() {
+        const theme = chosenTheme || (systemTheme.matches ? "dark" : "light");
+        document.documentElement.dataset.theme = theme;
+        themeButtons.forEach((button) => {
+          button.setAttribute("aria-pressed", String(button.dataset.appearance === theme));
+        });
+      }
+
+      themeButtons.forEach((button) => {
+        button.addEventListener("click", () => {
+          chosenTheme = button.dataset.appearance;
+          applyTheme();
+          try { localStorage.setItem(themeKey, chosenTheme); } catch { /* Session only. */ }
+        });
+      });
+      systemTheme.addEventListener("change", applyTheme);
+      applyTheme();
+
+      openAuth.addEventListener("click", () => {
+        authPanel.classList.toggle("expanded");
+        openAuth.setAttribute("aria-expanded", String(authPanel.classList.contains("expanded")));
+        if (authPanel.offsetHeight) emailInput.focus();
+      });
+      document.addEventListener("click", (event) => {
+        if (!accountMenu.contains(event.target)) accountMenu.open = false;
+      });
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && accountMenu.open) {
+          accountMenu.open = false;
+          accountMenu.querySelector("summary").focus();
+        }
+      });
 
       const activeTasks = new Map();
       let currentUser = null;
@@ -1302,56 +823,23 @@
         authMessage.textContent = message || "";
       }
 
-      function renderProfileSummary(items) {
-        profileSummary.innerHTML = items
-          .map(
-            (item) => `
-              <span class="info-pill">
-                ${item.dot ? `<span class="dot ${item.tone || ""}"></span>` : ""}
-                ${escapeHtml(item.text)}
-              </span>
-            `,
-          )
-          .join("");
-      }
-
       function refreshProfileSummary() {
         if (!currentUser) {
-          renderProfileSummary([
-            { text: "未登录", dot: true },
-            { text: activeTasks.size > 0 ? `${activeTasks.size} 个任务后台生成中` : "暂无后台任务" },
-          ]);
+          profileSummary.replaceChildren();
           return;
         }
-
-        const dailyLeft =
-          currentUser.dailyQuota == null
-            ? "不限"
-            : Math.max(0, currentUser.dailyQuota - currentUser.usedToday);
-        const totalLeft =
-          currentUser.totalQuota == null
-            ? "不限"
-            : Math.max(0, currentUser.totalQuota - currentUser.usedTotal);
-        const videoLeft =
-          currentUser.videoQuota == null
-            ? "不限"
-            : Math.max(0, currentUser.videoQuota - (currentUser.videoUsed || 0));
-        renderProfileSummary([
-          { text: currentUser.email },
-          {
-            text: currentUser.isMember ? "会员已开通" : "等待开通",
-            dot: true,
-            tone: currentUser.isMember ? "done" : "",
-          },
-          { text: `今日 ${dailyLeft}` },
-          { text: `总量 ${totalLeft}` },
-          { text: `视频 ${videoLeft}` },
-          {
-            text: activeTasks.size > 0 ? `${activeTasks.size} 个任务后台生成中` : "暂无后台任务",
-            dot: activeTasks.size > 0,
-            tone: activeTasks.size > 0 ? "running" : "",
-          },
-        ]);
+        const left = (limit, used) => limit == null ? "不限" : Math.max(0, limit - (used || 0));
+        const quotas = [
+          ["今日剩余", left(currentUser.dailyQuota, currentUser.usedToday)],
+          ["总剩余", left(currentUser.totalQuota, currentUser.usedTotal)],
+          ["视频剩余", left(currentUser.videoQuota, currentUser.videoUsed)],
+        ];
+        profileSummary.innerHTML = currentUser.isMember
+          ? quotas.map(([label, value]) => `<span>${label} <b>${value}</b></span>`).join("")
+          : "<span>等待开通</span>";
+        memberPill.textContent = currentUser.isMember
+          ? "会员已开通 · " + quotas.map(([label, value]) => label + " " + value).join(" · ")
+          : "等待管理员开通会员";
       }
 
       async function requestJson(url, options = {}) {
@@ -1379,52 +867,25 @@
       }
 
       function updateUserUI() {
+        accountMenu.open = false;
+        accountMenu.classList.toggle("hidden", !currentUser);
+        authPanel.classList.toggle("hidden", !!currentUser);
+        openAuth.classList.toggle("hidden", !!currentUser);
+        openAuth.setAttribute("aria-expanded", String(authPanel.classList.contains("expanded")));
+        submitBtn.disabled = !currentUser?.isMember;
+        refreshProfileSummary();
         if (!currentUser) {
-          memberPill.textContent = "未登录";
-          memberPill.classList.add("hidden");
-          authForm.classList.remove("hidden");
-          loginBtn.classList.remove("hidden");
-          registerBtn.classList.remove("hidden");
-          logoutBtn.classList.add("hidden");
-          submitBtn.disabled = true;
-          setStatus("待登录", "idle");
-          refreshProfileSummary();
-          setAuthMessage("注册后需管理员手动开通会员，开通前不能生成图片。");
+          setStatus("待登录");
+          setAuthMessage("注册后请联系管理员开通会员。");
           return;
         }
 
-        memberPill.classList.add("hidden");
-        authForm.classList.add("hidden");
-        loginBtn.classList.add("hidden");
-        registerBtn.classList.add("hidden");
-        logoutBtn.classList.remove("hidden");
         emailInput.value = currentUser.email;
         passwordInput.value = "";
-
-        const dailyLeft =
-          currentUser.dailyQuota == null
-            ? "不限"
-            : Math.max(0, currentUser.dailyQuota - currentUser.usedToday);
-        const totalLeft =
-          currentUser.totalQuota == null
-            ? "不限"
-            : Math.max(0, currentUser.totalQuota - currentUser.usedTotal);
-        const videoLeft =
-          currentUser.videoQuota == null
-            ? "不限"
-            : Math.max(0, currentUser.videoQuota - (currentUser.videoUsed || 0));
-
-        memberPill.textContent = currentUser.isMember
-          ? `会员 · 今日 ${dailyLeft} · 总量 ${totalLeft} · 视频 ${videoLeft}`
-          : "待管理员开通";
-        refreshProfileSummary();
-        submitBtn.disabled = !currentUser.isMember;
-        setStatus(currentUser.isMember ? "可以生成" : "等待开通", currentUser.isMember ? "done" : "idle");
-        setAuthMessage(
-          currentUser.isMember
-            ? "会员已开通，可以提交生成任务。"
-            : "账号已注册，请联系管理员开通会员和次数。",
-        );
+        document.querySelector("#userEmail").textContent = currentUser.email;
+        document.querySelector("#accountEmail").textContent = currentUser.email;
+        document.querySelector("#membershipDot").classList.toggle("done", !!currentUser.isMember);
+        setStatus(currentUser.isMember ? "可以生成" : "请联系管理员开通会员", currentUser.isMember ? "done" : "idle");
       }
 
       async function loadMe() {
@@ -1452,11 +913,9 @@
         });
         currentUser = data.user;
         updateUserUI();
-        setAuthMessage(
-          mode === "register"
-            ? "注册成功，账号已登录。请联系管理员开通会员后再生成图片。"
-            : "登录成功。",
-        );
+        if (mode === "register" && !currentUser.isMember) {
+          setStatus("注册成功，请联系管理员开通会员");
+        }
         await loadWorks();
       }
 
@@ -1483,7 +942,7 @@
           .map(
             (src, index) => `
               <div class="reference-item">
-                <img src="${src}" alt="参考图" loading="lazy" />
+                <img src="${escapeHtml(src)}" alt="参考图" loading="lazy" />
                 <button class="reference-remove" type="button" data-reference-index="${index}" aria-label="删除参考图">×</button>
               </div>
             `,
@@ -1493,16 +952,12 @@
         referenceFileStatus.textContent =
           uploadedReferenceImages.length > 0
             ? `已上传 ${uploadedReferenceImages.length} 张图片`
-            : "未选择图片";
+            : generationMode === "banana" ? "选填 · 最多 10 张" : "未选择图片";
       }
 
       function removeReferenceImage(index) {
         uploadedReferenceImages.splice(index, 1);
         referenceFilesInput.value = "";
-        referenceFileStatus.textContent =
-          uploadedReferenceImages.length > 0
-            ? `已上传 ${uploadedReferenceImages.length} 张图片`
-            : "未选择图片";
       }
 
       function resolveSize(formData) {
@@ -1529,6 +984,8 @@
 
       function updateTaskControls() {
         stopBtn.disabled = activeTasks.size === 0;
+        stopBtn.classList.toggle("hidden", stopBtn.disabled);
+        taskIdNode.textContent = activeTasks.size ? `后台任务 ${activeTasks.size} 个` : "暂无后台任务";
       }
 
       function getModeCopy() {
@@ -1561,7 +1018,7 @@
         }
         return {
           idleTitle: "等待第一张图",
-          idleDescription: "登录并提交后，生成结果会显示在这里并保存到作品。",
+          idleDescription: "输入提示词并提交，生成结果会自动保存到作品。",
           loadingTitle: "图片正在生成中",
           loadingDescription: "任务已提交，系统会在后台自动查询结果，完成后保存到作品。",
           submitText: "生成图片",
@@ -1581,7 +1038,7 @@
         modeButtons.forEach((button) => {
           const isActive = button.dataset.generationMode === generationMode;
           button.classList.toggle("is-active", isActive);
-          button.setAttribute("aria-selected", String(isActive));
+          button.setAttribute("aria-pressed", String(isActive));
         });
         setSelectOptions(modelSelect, options.model);
         setSelectOptions(sizeSelect, options.size);
@@ -1591,6 +1048,8 @@
         sizeSelect.labels[0].textContent = isBanana ? "宽高比" : "尺寸";
         qualitySelect.labels[0].textContent = isBanana ? "分辨率" : "质量";
         referenceFilesInput.labels[0].textContent = isBanana ? "参考图（选填，最多 10 张）" : "参考图";
+        form.dataset.mode = generationMode;
+        renderReferencePreview();
         customSizeFields.classList.add("hidden");
         videoFields.classList.toggle("hidden", !isVeoVideo);
         grokVideoFields.classList.toggle("hidden", !isGrokVideo);
@@ -1599,8 +1058,8 @@
         nInput.closest(".field").classList.toggle("hidden", generationMode !== "image");
         generationTypeSelect.value = "TEXT";
         grokDurationSelect.value = "6";
-        submitBtn.textContent = copy.submitText;
-        if (!emptyState.classList.contains("hidden")) {
+        submitBtn.querySelector("span").textContent = copy.submitText;
+        if (!emptyState.classList.contains("hidden") && resultLoader.classList.contains("hidden")) {
           resultLoader.classList.add("hidden");
           emptyTitle.textContent = copy.idleTitle;
           emptyDescription.textContent = copy.idleDescription;
@@ -1609,6 +1068,7 @@
 
       function setResultLoading(isLoading) {
         const copy = getModeCopy();
+        openMedia.classList.add("hidden");
         gallery.classList.add("hidden");
         emptyState.classList.remove("hidden");
         resultLoader.classList.toggle("hidden", !isLoading);
@@ -1621,18 +1081,22 @@
       function updateActiveStatus(fallbackText = "可以生成", fallbackTone = "done") {
         if (activeTasks.size > 0) {
           setStatus(`${activeTasks.size} 个任务后台生成中`, "running");
-          taskIdNode.textContent = `后台任务：${activeTasks.size} 个`;
+          updateTaskControls();
           refreshProfileSummary();
           return;
         }
+        updateTaskControls();
         setStatus(fallbackText, fallbackTone);
         refreshProfileSummary();
       }
 
-      function renderMedia(urls, mediaType = "image") {
+      function renderMedia(urls, mediaType = "image", caption = "") {
+        openMedia.classList.toggle("hidden", urls.length !== 1);
+        openMedia.href = toMediaSrc(urls[0]);
+        openMedia.querySelector("span").textContent = mediaType === "video" ? "预览视频" : "预览原图";
         gallery.innerHTML = urls
           .map((url, index) => {
-            const src = toMediaSrc(url);
+            const src = escapeHtml(toMediaSrc(url));
             const label = mediaType === "video" ? `视频 ${index + 1}` : `图片 ${index + 1}`;
             const preview = mediaType === "video"
               ? `<video src="${src}" controls preload="metadata"></video>`
@@ -1641,7 +1105,7 @@
               <article class="image-card">
                 ${preview}
                 <div class="image-actions">
-                  <span class="hint">${label}</span>
+                  <span>${label}</span><span class="caption">${escapeHtml(caption)}</span>
                   <a href="${src}" target="_blank" rel="noreferrer">预览</a>
                 </div>
               </article>
@@ -1652,17 +1116,16 @@
         emptyState.classList.add("hidden");
       }
 
-      function renderImages(urls) {
-        renderMedia(urls, "image");
-      }
-
       function renderWorks(works) {
         worksList.innerHTML = works
           .map((work) => {
             const mediaType = work.mediaType || "image";
-            const src = toMediaSrc(work.url);
+            const src = escapeHtml(toMediaSrc(work.url));
             const prompt = escapeHtml(work.prompt || "未命名作品");
-            const time = escapeHtml(work.createdAt || "");
+            const date = new Date(work.createdAt);
+            const time = work.createdAt && !isNaN(date)
+              ? date.toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
+              : escapeHtml(work.createdAt || "");
             const size = escapeHtml(work.size || "");
             const preview = mediaType === "video"
               ? `<video src="${src}" controls preload="metadata"></video>`
@@ -1687,14 +1150,15 @@
           renderWorks([]);
           return;
         }
+        const owner = currentUser.email;
         const data = await requestJson(`/api/works?ts=${Date.now()}`);
-        renderWorks(data.works || []);
+        if (currentUser?.email === owner) renderWorks(data.works || []);
       }
 
       async function refreshWorksNow() {
-        const previousText = refreshWorksBtn.textContent;
+        const previousText = refreshWorksBtn.querySelector("span").textContent;
         refreshWorksBtn.disabled = true;
-        refreshWorksBtn.textContent = "刷新中...";
+        refreshWorksBtn.querySelector("span").textContent = "刷新中...";
         showError("");
         try {
           const tasks = [...activeTasks.values()];
@@ -1704,16 +1168,17 @@
           showError(error.message);
         } finally {
           refreshWorksBtn.disabled = false;
-          refreshWorksBtn.textContent = previousText;
+          refreshWorksBtn.querySelector("span").textContent = previousText;
         }
       }
 
       async function checkTaskOnce(task) {
         const payload = await requestJson(`/api/tasks/${encodeURIComponent(task.id)}?ts=${Date.now()}`);
+        if (!activeTasks.has(task.id)) return;
         const mediaType = payload.mediaType || task.mediaType || "image";
         const media = mediaType === "video" ? payload.videos || [] : payload.images || [];
         if (media.length > 0) {
-          renderMedia(media, mediaType);
+          renderMedia(media, mediaType, task.caption);
           activeTasks.delete(task.id);
           updateTaskControls();
           await loadMe();
@@ -1722,15 +1187,17 @@
       }
 
       async function pollTask(task) {
+        if (!activeTasks.has(task.id)) return;
         task.pollCount += 1;
         updateActiveStatus();
         try {
           const payload = await requestJson(`/api/tasks/${encodeURIComponent(task.id)}`);
+          if (!activeTasks.has(task.id)) return;
           const mediaType = payload.mediaType || task.mediaType || "image";
           const media = mediaType === "video" ? payload.videos || [] : payload.images || [];
 
           if (media.length > 0) {
-            renderMedia(media, mediaType);
+            renderMedia(media, mediaType, task.caption);
             activeTasks.delete(task.id);
             updateTaskControls();
             await loadMe();
@@ -1746,6 +1213,7 @@
           if (task.pollCount >= MAX_POLLS) {
             activeTasks.delete(task.id);
             updateTaskControls();
+            if (!activeTasks.size && gallery.classList.contains("hidden")) setResultLoading(false);
             updateActiveStatus("有任务查询超时", "error");
             showError(`任务 ${task.id} 还没有返回结果，已达到最大查询次数。`);
             return;
@@ -1753,9 +1221,12 @@
 
           task.timer = setTimeout(() => pollTask(task), POLL_INTERVAL_MS);
         } catch (error) {
-          activeTasks.delete(task.id);
+          if (!activeTasks.delete(task.id)) {
+            if (currentUser && !gallery.classList.contains("hidden")) showError(error.message);
+            return;
+          }
           updateTaskControls();
-          if (!activeTasks.size) setResultLoading(false);
+          if (!activeTasks.size && gallery.classList.contains("hidden")) setResultLoading(false);
           updateActiveStatus("有任务查询失败", "error");
           showError(`任务 ${task.id} 查询失败：${error.message}`);
         }
@@ -1781,7 +1252,16 @@
       logoutBtn.addEventListener("click", async () => {
         await requestJson("/api/auth/logout", { method: "POST" });
         currentUser = null;
+        activeTasks.forEach((task) => clearTimeout(task.timer));
         activeTasks.clear();
+        updateTaskControls();
+        referenceImages = [];
+        uploadedReferenceImages = [];
+        renderReferencePreview();
+        gallery.replaceChildren();
+        openMedia.removeAttribute("href");
+        setResultLoading(false);
+        showError("");
         renderWorks([]);
         updateUserUI();
       });
@@ -1836,6 +1316,8 @@
           return;
         }
 
+        const caption = [modelSelect.selectedOptions[0].textContent, sizeSelect.selectedOptions[0].textContent,
+          qualitySelect.value].filter((value) => value !== "auto").join("  /  ");
         setStatus("创建任务中", "running");
         taskIdNode.textContent = "正在创建任务...";
         setResultLoading(true);
@@ -1891,7 +1373,7 @@
             },
           );
           if ((result.images || []).length > 0) {
-            renderMedia(result.images, "image");
+            renderMedia(result.images, "image", caption);
             await loadMe();
             await loadWorks();
             updateActiveStatus("生成完成，已保存到作品", "done");
@@ -1899,6 +1381,7 @@
           }
           const task = {
             id: result.id,
+            caption,
             mediaType: generationMode === "video" || generationMode === "grok-video" ? "video" : "image",
             pollCount: 0,
             timer: null,
@@ -1917,7 +1400,8 @@
       stopBtn.addEventListener("click", () => {
         activeTasks.forEach((task) => task.timer && clearTimeout(task.timer));
         activeTasks.clear();
-        updateTaskControls();
+        if (gallery.classList.contains("hidden")) setResultLoading(false);
+        updateActiveStatus("已停止查询，已提交的任务仍可能继续生成", "idle");
       });
 
       modeButtons.forEach((button) => {
@@ -1945,6 +1429,8 @@
           referenceImages = await collectReferenceImages();
           renderReferencePreview();
         } catch (error) {
+          renderReferencePreview();
+          updateActiveStatus("上传失败", "error");
           showError(error.message);
         } finally {
           referenceFilesInput.disabled = false;
