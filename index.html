@@ -1000,7 +1000,7 @@
               data-generation-mode="banana"
               aria-selected="false"
             >
-              Banana2
+              BANANA
             </button>
             <button
               class="mode-option"
@@ -1251,8 +1251,11 @@
         quality: ["720p"],
       };
       const bananaOptions = {
-        model: [{ value: "gemini-3.1-flash-image-preview", label: "Banana2" }],
-        size: ["16:9", "9:16", "1:1", "4:3", "3:4"],
+        model: [{ value: "gemini-nano-banana-3", label: "Banana 3" }],
+        size: [
+          { value: "auto", label: "自适应" },
+          "1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9",
+        ],
         quality: ["1K", "2K", "4K"],
       };
 
@@ -1531,9 +1534,9 @@
       function getModeCopy() {
         if (generationMode === "banana") {
           return {
-            idleTitle: "等待 Banana2 作品",
-            idleDescription: "输入提示词并提交后，Banana2 生成结果会显示在这里并保存到作品。",
-            loadingTitle: "Banana2 正在生成中",
+            idleTitle: "等待 Banana 3 作品",
+            idleDescription: "输入提示词即可生成图片，也可以上传参考图。生成结果会自动保存到作品。",
+            loadingTitle: "Banana 3 正在生成中",
             loadingDescription: "任务已提交，系统会在后台自动查询结果，完成后保存到作品。",
             submitText: "生成图片",
           };
@@ -1570,14 +1573,11 @@
         const isVeoVideo = generationMode === "video";
         const isGrokVideo = generationMode === "grok-video";
         const isVideoLike = isVeoVideo || isGrokVideo;
-        const options =
-          isVeoVideo
-            ? videoOptions
-            : isGrokVideo
-              ? grokVideoOptions
-            : generationMode === "banana"
-              ? bananaOptions
-              : imageOptions;
+        const isBanana = generationMode === "banana";
+        const options = isVeoVideo ? videoOptions
+          : isGrokVideo ? grokVideoOptions
+          : isBanana ? bananaOptions
+          : imageOptions;
         modeButtons.forEach((button) => {
           const isActive = button.dataset.generationMode === generationMode;
           button.classList.toggle("is-active", isActive);
@@ -1587,7 +1587,10 @@
         setSelectOptions(sizeSelect, options.size);
         setSelectOptions(qualitySelect, options.quality);
         sizeSelect.value = isVideoLike ? "16:9" : "auto";
-        qualitySelect.value = isGrokVideo ? "720p" : isVeoVideo ? "1080p" : "auto";
+        qualitySelect.value = isVeoVideo ? "1080p" : options.quality[0];
+        sizeSelect.labels[0].textContent = isBanana ? "宽高比" : "尺寸";
+        qualitySelect.labels[0].textContent = isBanana ? "分辨率" : "质量";
+        referenceFilesInput.labels[0].textContent = isBanana ? "参考图（选填，最多 10 张）" : "参考图";
         customSizeFields.classList.add("hidden");
         videoFields.classList.toggle("hidden", !isVeoVideo);
         grokVideoFields.classList.toggle("hidden", !isGrokVideo);
@@ -1752,6 +1755,7 @@
         } catch (error) {
           activeTasks.delete(task.id);
           updateTaskControls();
+          if (!activeTasks.size) setResultLoading(false);
           updateActiveStatus("有任务查询失败", "error");
           showError(`任务 ${task.id} 查询失败：${error.message}`);
         }
@@ -1789,6 +1793,10 @@
           showError("请先登录并等待管理员开通会员。");
           return;
         }
+        if (referenceFilesInput.disabled) {
+          showError("参考图正在上传，请等待上传完成后再提交。");
+          return;
+        }
 
         const formData = new FormData(form);
         const prompt = String(formData.get("prompt") || "").trim();
@@ -1805,13 +1813,8 @@
             : resolveSize(formData);
           referenceImages = await collectReferenceImages();
           renderReferencePreview();
-          if (generationMode === "banana") {
-            if (referenceImages.length === 0) {
-              throw new Error("Banana2 图生图需要先上传参考图。");
-            }
-            if (referenceImages.length > 10) {
-              throw new Error("Banana2 最多支持 10 张参考图。");
-            }
+          if (generationMode === "banana" && referenceImages.length > 10) {
+            throw new Error("Banana 3 最多支持 10 张参考图。");
           }
           if (generationMode === "video") {
             const generationType = String(formData.get("generationType") || "TEXT");
@@ -1858,11 +1861,11 @@
               }
             : generationMode === "banana"
               ? {
-                  model: "gemini-3.1-flash-image-preview",
+                  model,
                   prompt,
                   aspect_ratio: size,
                   image_size: formData.get("quality"),
-                  image_urls: referenceImages,
+                  image_urls: referenceImages.length ? referenceImages : undefined,
                 }
             : {
                 model,
@@ -1905,6 +1908,7 @@
           updateActiveStatus();
           await pollTask(task);
         } catch (error) {
+          if (!activeTasks.size) setResultLoading(false);
           updateActiveStatus("创建失败", "error");
           showError(error.message);
         }
@@ -1928,6 +1932,10 @@
         try {
           const files = Array.from(referenceFilesInput.files || []);
           if (files.length > 0) {
+            if (generationMode === "banana" && uploadedReferenceImages.length + files.length > 10) {
+              throw new Error("Banana 3 最多支持 10 张参考图。");
+            }
+            referenceFilesInput.disabled = true;
             setStatus("上传参考图中", "running");
             referenceFileStatus.textContent = `正在上传 ${files.length} 张图片...`;
             const uploaded = await Promise.all(files.map(uploadReferenceFile));
@@ -1939,6 +1947,7 @@
         } catch (error) {
           showError(error.message);
         } finally {
+          referenceFilesInput.disabled = false;
           referenceFilesInput.value = "";
         }
       });

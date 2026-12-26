@@ -1,6 +1,7 @@
 const API_BASE = "https://duomiapi.com/v1";
-const BANANA_API_URL = "https://duomiapi.com/api/gemini/nano-banana-edit";
-const IMAGE_MODELS = ["gpt-image-2.5-flare", "gpt-image-2.5-sunburst"];
+const BANANA_API_URL = "https://duomiapi.com/api/gemini/nano-banana";
+const BANANA_MODEL = "gemini-nano-banana-3";
+const IMAGE_MODELS = ["gpt-image-2.5-flare", "gpt-image-2.5-sunburst", BANANA_MODEL];
 const GROK_VIDEO_MODEL = "grok-video-1.5";
 const SESSION_COOKIE = "xh_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
@@ -175,26 +176,20 @@ async function createImageTask(request, env) {
   const body = await readJson(request);
   const prompt = String(body.prompt || "").trim();
   const requestedModel = String(body.model || "gpt-image-2.5-flare").trim();
-  const isBanana = requestedModel === "gemini-3.1-flash-image-preview";
-  const model = isBanana
-    ? validateEnum(requestedModel, ["gemini-3.1-flash-image-preview"], "暂不支持该 Banana2 模型。")
-    : validateEnum(requestedModel, IMAGE_MODELS, "暂不支持该图片模型。");
+  const model = validateEnum(requestedModel, IMAGE_MODELS, "暂不支持该图片模型。");
+  const isBanana = model === BANANA_MODEL;
   const n = isBanana ? 1 : clampInt(body.n, 1, 4);
   const size = isBanana
     ? validateBananaImageSize(String(body.image_size || "1K"))
     : validateSize(String(body.size || "auto"));
-  const bananaAspectRatio = isBanana ? validateBananaAspectRatio(String(body.aspect_ratio || "1:1")) : "";
+  const bananaAspectRatio = isBanana ? validateBananaAspectRatio(String(body.aspect_ratio || "auto")) : "";
   const quality = isBanana ? "auto" : String(body.quality || "auto");
   const images = isBanana
-    ? Array.isArray(body.image_urls)
-      ? body.image_urls.filter(Boolean)
-      : []
+    ? validateBananaImages(body.image_urls)
     : Array.isArray(body.image)
       ? body.image.filter(Boolean)
       : [];
   if (!prompt) throw httpError(400, "请填写提示词。");
-  if (isBanana && images.length === 0) throw httpError(400, "Banana2 图生图需要参考图。");
-  if (isBanana && images.length > 10) throw httpError(400, "Banana2 最多支持 10 张参考图。");
 
   await ensureQuota(env, membership, n);
 
@@ -204,7 +199,7 @@ async function createImageTask(request, env) {
         prompt,
         aspect_ratio: bananaAspectRatio,
         image_size: size,
-        image_urls: images,
+        image_urls: images.length ? images : undefined,
       }
     : {
         model,
@@ -218,17 +213,14 @@ async function createImageTask(request, env) {
   const upstream = await fetch(isBanana ? BANANA_API_URL : `${API_BASE}/images/generations?async=true`, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${env.DUOMI_API_KEY}`,
+      Authorization: isBanana ? env.DUOMI_API_KEY : `Bearer ${env.DUOMI_API_KEY}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify(upstreamPayload),
   });
-  const data = await parseJson(upstream);
-  if (!upstream.ok) {
-    throw httpError(upstream.status, data?.error?.message || data?.message || "图片任务创建失败。");
-  }
+  const data = await readTaskResponse(upstream, isBanana, "图片任务创建失败。");
 
-  const taskId = data?.id || data?.data?.id || data?.task_id || data?.data?.task_id;
+  const taskId = isBanana ? data?.data?.task_id : data?.id || data?.data?.id || data?.task_id || data?.data?.task_id;
   const directImages = isBanana ? normalizeImages(data) : [];
   if (!taskId && directImages.length > 0) {
     const localTaskId = crypto.randomUUID();
@@ -438,6 +430,16 @@ async function getUploadedFile(request, env, encodedKey) {
   return new Response(object.body, { headers });
 }
 
+async function readTaskResponse(response, isBanana, fallback) {
+  const data = await parseJson(response);
+  // Banana can return a business error inside an HTTP 200 response.
+  if (!response.ok || (isBanana && Number(data?.code) !== 200)) {
+    const message = data?.error?.message || data?.message || data?.msg || fallback;
+    throw httpError(response.ok ? 502 : response.status, message);
+  }
+  return data;
+}
+
 async function getTask(request, env, taskId) {
   if (!env.DUOMI_API_KEY) throw httpError(500, "DUOMI_API_KEY is not configured");
   const user = await requireUser(request, env);
@@ -447,21 +449,18 @@ async function getTask(request, env, taskId) {
   if (!task) throw httpError(404, "任务不存在。");
 
   const isGrokVideoTask = task.media_type === "video" && task.model === GROK_VIDEO_MODEL;
-  const upstreamUrl = isGrokVideoTask
-    ? `${API_BASE}/videos/tasks/${encodeURIComponent(taskId)}`
-    : `${API_BASE}/tasks/${encodeURIComponent(taskId)}`;
-  const upstream = await fetch(upstreamUrl, {
+  const isBanana = task.model === BANANA_MODEL;
+  const taskBase = isBanana ? BANANA_API_URL : isGrokVideoTask ? `${API_BASE}/videos/tasks` : `${API_BASE}/tasks`;
+  const upstream = await fetch(`${taskBase}/${encodeURIComponent(taskId)}`, {
     headers: {
-      Authorization: isGrokVideoTask ? env.DUOMI_API_KEY : `Bearer ${env.DUOMI_API_KEY}`,
+      Authorization: isBanana || isGrokVideoTask ? env.DUOMI_API_KEY : `Bearer ${env.DUOMI_API_KEY}`,
     },
   });
-  const data = await parseJson(upstream);
-  if (!upstream.ok) {
-    throw httpError(upstream.status, data?.error?.message || data?.message || "任务查询失败。");
-  }
-
-  const status = normalizeStatus(data);
-  const message = data?.error?.message || data?.message || "";
+  const payload = await readTaskResponse(upstream, isBanana, "任务查询失败。");
+  const data = isBanana ? payload.data : payload;
+  // Banana supplies a textual state alongside a numeric status.
+  const status = isBanana && data?.state ? String(data.state).toLowerCase() : normalizeStatus(data);
+  const message = data?.error?.message || data?.message || data?.msg || "";
   const images = normalizeImages(data);
   const videos = normalizeVideos(data);
   const assets = task.media_type === "video" ? videos : images;
@@ -887,13 +886,22 @@ function validateSize(size) {
 function validateBananaImageSize(imageSize) {
   const sizes = new Set(["1K", "2K", "4K"]);
   if (sizes.has(imageSize)) return imageSize;
-  throw httpError(400, "Banana2 分辨率不正确。");
+  throw httpError(400, "Banana 3 分辨率不正确。");
 }
 
 function validateBananaAspectRatio(aspectRatio) {
-  const ratios = new Set(["16:9", "9:16", "1:1", "4:3", "3:4"]);
+  const ratios = new Set(["auto", "1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"]);
   if (ratios.has(aspectRatio)) return aspectRatio;
-  throw httpError(400, "Banana2 比例不正确。");
+  throw httpError(400, "Banana 3 比例不正确。");
+}
+
+function validateBananaImages(images = []) {
+  if (!Array.isArray(images)) throw httpError(400, "Banana 3 参考图必须使用数组格式。");
+  if (images.length > 10) throw httpError(400, "Banana 3 最多支持 10 张参考图。");
+  if (images.some((url) => typeof url !== "string" || !/^https?:\/\//i.test(url) || !URL.canParse(url))) {
+    throw httpError(400, "Banana 3 参考图地址不正确。");
+  }
+  return images;
 }
 
 function validateEnum(value, allowed, message) {
