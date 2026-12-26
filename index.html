@@ -17,39 +17,38 @@
     <style>
       :root {
         color-scheme: light;
-        --canvas: #f3f6f5;
+        --canvas: #f7f7f3;
         --surface: #fff;
-        --input: #f7f9f8;
+        --input: #f2f4f0;
         --ink: #142721;
         --muted: #576964;
-        --line: #d8e2de;
-        --control: #bbc9c4;
-        --accent: #0b695c;
+        --line: #dbe0da;
+        --accent: #116b5b;
         --accent-ink: #fff;
-        --tint: #e3f3ec;
+        --tint: #e3f1ea;
         --positive: #0b695c;
-        --error: #af2a25;
+        --error: #a72920;
         --pending: #925309;
-        --gutter: clamp(16px, 2vw, 32px);
+        --shadow: 0 8px 30px #12261f12;
+        --gutter: clamp(18px, 2.5vw, 48px);
       }
       :root[data-theme="dark"] {
         color-scheme: dark;
-        --canvas: #121417;
-        --surface: #191c20;
-        --input: #13161a;
+        --canvas: #17191c;
+        --surface: #212429;
+        --input: #2c3035;
         --ink: #f4f5f7;
         --muted: #adb6bf;
-        --line: #30353b;
-        --control: #495059;
-        --accent: #ffb877;
+        --line: #41464c;
+        --accent: #ffbe80;
         --accent-ink: #171b20;
         --tint: #392d24;
         --positive: #82d4ae;
         --error: #ffa399;
         --pending: var(--accent);
+        --shadow: 0 10px 32px #0002;
       }
-
-      * { box-sizing: border-box; scrollbar-color: var(--control) transparent; scrollbar-width: thin; }
+      * { box-sizing: border-box; scrollbar-color: var(--line) transparent; scrollbar-width: thin; }
       body {
         margin: 0;
         background: var(--canvas);
@@ -59,14 +58,14 @@
       }
       h1, h2 { margin: 0; font-size: 17px; font-weight: 600; }
       button, input, select, textarea { font: inherit; color: inherit; }
-      button, a, summary, .upload-control {
+      button, a, summary, .upload-button {
         display: inline-flex;
         align-items: center;
         justify-content: center;
         gap: 8px;
         padding: 0;
         border: 0;
-        border-radius: 6px;
+        border-radius: 10px;
         background: none;
         color: var(--muted);
         min-height: 40px;
@@ -75,14 +74,23 @@
         cursor: pointer;
       }
       button:hover, a:hover, summary:hover { color: var(--accent); }
-      button:disabled { opacity: .58; cursor: not-allowed; }
+      button:disabled { opacity: .6; cursor: not-allowed; }
       button:not(:disabled):active { opacity: .8; }
-      :focus-visible, .reference-field:has(input:focus-visible) .upload-control {
+      :focus-visible, .reference-field:has(input:focus-visible) .upload-button {
         outline: 2px solid var(--accent);
         outline-offset: 2px;
       }
       ::selection { background: var(--accent); color: var(--accent-ink); }
-      .icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; flex: none; }
+      .icon {
+        width: 18px;
+        height: 18px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linejoin: round;
+        stroke-linecap: round;
+        flex: none;
+      }
       .icons, .file-input, .reference-field > label {
         position: absolute;
         width: 1px;
@@ -91,75 +99,97 @@
         overflow: hidden;
       }
       .hidden { display: none !important; }
+      .primary { font-weight: 600; color: var(--accent-ink); background: var(--accent); }
+      .primary:not(:disabled):hover { color: var(--accent-ink); filter: brightness(.94); }
+      .dot { display: inline-block; width: 7px; height: 7px; background: currentColor; border-radius: 50%; flex: none; }
+      .done { color: var(--positive); }
+      .running { color: var(--pending); }
+      .error, .alert { color: var(--error); }
 
-      /* One grid for both themes. Only the palette changes. */
+      /* Both palettes share the same stage, history rail and editor. */
       .shell {
+        --rail: clamp(168px, 11.67vw, 216px);
         display: grid;
+        grid-template-columns: minmax(0, 1fr) var(--rail);
+        grid-template-rows: 82px minmax(220px, 1fr) auto;
+        grid-template-areas: "head head" "result rail" "form rail";
+        max-width: 1760px;
         height: 100vh;
         height: 100dvh;
-        min-height: 610px;
-        grid-template-columns: minmax(0, 1fr) clamp(266px, 21.1vw, 356px);
-        grid-template-rows: 64px minmax(260px, 1fr) auto;
-        grid-template-areas: "head head" "result rail" "form rail";
+        min-height: 606px;
+        margin-inline: auto;
+        padding: 0 var(--gutter) 24px;
       }
-      .shell > *, .composer > *, .field { min-width: 0; }
-      .topbar, .mode-bar, .tasks, .themes, .status, .account, .works-head, .result-head,
-      .profile-summary, h1, .actions, .image-actions { display: flex; align-items: center; }
+      .shell > *, .composer > *, .settings > *, .field { min-width: 0; }
+      .topbar, .account, .themes, .profile-summary, h1, .actions, .status, .works-head,
+      .mode-bar, .tasks, .upload-control, .image-actions { display: flex; align-items: center; }
       .topbar {
         grid-area: head;
         position: relative;
-        z-index: 2;
-        padding: 0 var(--gutter);
-        gap: 20px;
-        border-bottom: 1px solid var(--line);
-        background: var(--surface);
+        z-index: 3;
+        gap: 32px;
+        padding-bottom: 6px;
         white-space: nowrap;
       }
       h1 { gap: 10px; font-size: 21px; }
       h1 .icon { width: 28px; height: 28px; color: var(--accent); }
-      .brand-desc { padding-left: 20px; border-left: 1px solid var(--line); color: var(--muted); font-size: 15px; }
-      .account { margin-left: auto; gap: 20px; min-width: 0; }
+      .brand-desc { color: var(--muted); }
+      .account { margin-left: auto; gap: 32px; min-width: 0; }
       .profile-summary { color: var(--muted); gap: 24px; font-size: 13px; }
       .profile-summary b { margin-left: 5px; color: var(--ink); font-size: 15px; font-weight: 600; }
+      #openAuth { display: none; }
       #accountMenu { min-width: 0; }
       summary { list-style: none; color: var(--ink); max-width: 100%; }
       summary::-webkit-details-marker { display: none; }
       #userEmail { max-width: 18vw; overflow: hidden; text-overflow: ellipsis; }
       .account-menu {
         position: absolute;
-        right: var(--gutter);
-        top: calc(100% - 4px);
+        right: 0;
+        top: calc(100% - 10px);
         display: grid;
         width: min(320px, 92vw);
         padding: 16px;
         gap: 12px;
         white-space: normal;
         overflow-wrap: anywhere;
-        border: 1px solid var(--control);
         background: var(--surface);
-        border-radius: 10px;
+        box-shadow: var(--shadow);
+        border-radius: 14px;
       }
       #memberPill { color: var(--muted); }
-      #logoutBtn, #registerBtn { border: 1px solid var(--control); }
-      .themes { border: 1px solid var(--line); padding: 3px; border-radius: 10px; background: var(--input); }
-      .themes button { width: 40px; min-height: 32px; }
-      .themes [aria-pressed=true], .mode-option.is-active { color: var(--accent); background: var(--tint); }
-      .dot { display: inline-block; width: 7px; height: 7px; background: currentColor; border-radius: 50%; flex: none; }
-      .done { color: var(--positive); }
-      .running { color: var(--pending); }
-      .error, .alert { color: var(--error); }
-      #openAuth { display: none; }
+      #logoutBtn, #registerBtn { border: 1px solid var(--line); }
+      .themes { padding: 3px; background: var(--surface); border-radius: 24px; }
+      .themes button { width: 36px; min-height: 30px; border-radius: 18px; }
+      .themes [aria-pressed=true] { color: var(--accent); background: var(--tint); }
 
-      /* Full-frame image and video review */
+      /* The preview keeps its original aspect ratio. Metadata sits outside the image. */
       .result-panel {
         grid-area: result;
         display: grid;
-        grid-template-rows: 56px minmax(0,1fr);
-        padding: 0 var(--gutter);
+        grid-template-columns: 140px minmax(0,1fr) 140px;
+        grid-template-rows: minmax(0,1fr);
+        grid-template-areas: "status media details";
+        gap: 24px;
+        min-height: 0;
+        padding: 0 6px 28px 0;
       }
-      .result-head { gap: 20px; }
-      .status { gap: 8px; font-size: 13px; color: var(--muted); }
-      #openMedia { margin-left: auto; font-size: 14px; }
+      .result-head { grid-area: status; padding-top: 12px; }
+      .status { gap: 7px; margin-top: 8px; font-size: 13px; color: var(--muted); }
+      .status:has(.done) { color: var(--positive); }
+      .status:has(.running) { color: var(--pending); }
+      .status:has(.error) { color: var(--error); }
+      .status .done { width: 12px; height: 7px; border: solid currentColor; border-width: 0 0 1.5px 1.5px; background: none; border-radius: 0; transform: translateY(-2px) rotate(-45deg); }
+      .result-tools {
+        grid-area: details;
+        display: flex;
+        align-items: start;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 4px 16px 4px 0;
+      }
+      .result-caption { color: var(--muted); margin-top: auto; overflow-wrap: anywhere; }
+      .result-caption strong { display: block; color: var(--ink); margin-bottom: 4px; font-weight: 500; text-wrap: balance; }
+      .gallery, .empty { grid-area: media; min-height: 0; min-width: 0; }
       .empty, #emptyWorks {
         display: flex;
         flex-direction: column;
@@ -168,216 +198,434 @@
         align-items: center;
         color: var(--muted);
         gap: 8px;
-        padding: 12px;
       }
-      .empty { padding-bottom: 6vh; }
       .empty strong { color: var(--ink); font-size: 18px; font-weight: 600; }
       .canvas-icon { width: 76px; height: 64px; margin-bottom: 12px; stroke-width: 2; }
       .canvas-icon use { color: var(--accent); fill: var(--canvas); }
-      .loader { width: 32px; height: 32px; border: 3px solid var(--control); border-top-color: var(--accent); border-radius: 50%; margin-bottom: 8px; }
+      .loader { width: 32px; height: 32px; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; margin-bottom: 8px; }
       .loader:not(.hidden) + .canvas-icon { display: none; }
-      @media (prefers-reduced-motion: no-preference) {
-        .loader { animation: spin 1s linear infinite; }
-        button, a { transition: background-color .14s ease-out, color .14s ease-out; }
-      }
-      @keyframes spin { to { transform: rotate(360deg); } }
-      .gallery { display: grid; gap: 8px 16px; grid-auto-rows: minmax(0,1fr); }
-      .gallery:has(:nth-child(2).image-card) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+      .gallery { display: grid; gap: 8px 16px; grid-auto-rows: minmax(0,1fr); grid-template-columns: minmax(0,1fr); }
+      .gallery:has(.image-card:nth-child(2)) { grid-template-columns: repeat(2,minmax(0,1fr)); }
       .gallery .image-card { display: grid; grid-template-rows: minmax(0,1fr) auto; min-height: 0; min-width: 0; }
       .image-card img, .image-card video { width: 100%; display: block; object-fit: contain; }
       .gallery :is(img,video) { height: 100%; min-height: 0; }
-      .image-actions { gap: 10px; color: var(--muted); justify-content: space-between; min-height: 44px; font-size: 13px; }
-      .caption { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .image-actions > :not(.caption) { flex: none; }
-      .gallery .image-card:only-child a { display: none; }
+      .image-card video { background: #121417; }
+      .image-actions { gap: 10px; color: var(--muted); justify-content: space-between; font-size: 13px; }
+      .gallery .image-card:only-child .image-actions { display: none; }
+      .image-actions a, .work-meta a { color: var(--accent); }
+      .image-actions a:hover, .work-meta a:hover { text-decoration: underline; text-underline-offset: 4px; }
 
-      /* Bottom controls */
-      .form-panel { grid-area: form; background: var(--surface); border-top: 1px solid var(--line); padding: 10px var(--gutter) 22px; }
+      /* 280px on desktop. Both setting rows and the action stay in the same slots. */
+      .form-panel {
+        grid-area: form;
+        position: relative;
+        justify-self: center;
+        width: min(1040px, calc(100% - 48px));
+        padding: 10px 28px 26px;
+        background: var(--surface);
+        border-radius: 24px;
+        box-shadow: var(--shadow);
+      }
       .mode-bar, .works-head { justify-content: space-between; }
-      .mode-bar { margin-bottom: 12px; gap: 6px; }
-      .mode-switch { display: grid; grid-template-columns: repeat(4,1fr); width: min(440px, 68%); }
-      .mode-option { position: relative; font-size: 15px; min-height: 44px; }
-      .mode-option.is-active { font-weight: 600; }
-      .mode-option.is-active::after {
+      .mode-bar { margin-bottom: 12px; gap: 12px; }
+      .mode-switch {
+        position: relative;
+        display: grid;
+        grid-template-columns: repeat(4,minmax(0,1fr));
+        width: min(436px, 68%);
+      }
+      .mode-switch::before {
         content: "";
         position: absolute;
-        bottom: 0;
-        width: 32px;
+        left: 0;
+        bottom: 3px;
+        width: 25%;
         height: 3px;
-        border-radius: 4px;
-        background: currentColor;
+        pointer-events: none;
+        background: var(--accent);
+        clip-path: inset(0 calc(100% - 28px) 0 0 round 2px);
       }
-      .tasks { gap: 12px; font-size: 13px; color: var(--muted); }
+      [data-mode=banana] .mode-switch::before { transform: translateX(100%); }
+      [data-mode=video] .mode-switch::before { transform: translateX(200%); }
+      [data-mode=grok-video] .mode-switch::before { transform: translateX(300%); }
+      .mode-option { justify-content: start; min-height: 44px; font-size: 15px; }
+      .mode-option.is-active { color: var(--accent); font-weight: 600; }
+      .tasks { gap: 14px; font-size: 13px; color: var(--muted); }
       #stopBtn { color: var(--error); }
       .composer {
         display: grid;
-        grid-template-columns: minmax(0,1fr) repeat(12, minmax(0, .08fr));
-        gap: 10px 12px;
+        grid-template-columns: minmax(0,1fr) minmax(440px,52.85%);
+        grid-template-rows: 126px 50px;
+        gap: 12px 32px;
       }
-      .row, .reference-tools { display: contents; }
-      .composer .field { display: flex; flex-direction: column; gap: 6px; }
-      #referenceField { grid-area: 1 / 1 / 3 / 2; }
-      #qualityRow .field:first-child { grid-column: span 5; }
-      #qualityRow .field:nth-child(2) { grid-column: span 3; }
-      #outputFields .field:first-child { grid-column: span 2; }
-      #outputFields .field:last-child { grid-column: span 2; }
-      .form-panel[data-mode=image] #qualityRow .field:first-child { grid-column: span 6; }
-      .form-panel[data-mode=image] #qualityRow .field:last-child { grid-column: span 2; }
-      .form-panel[data-mode=banana] #outputFields .field:first-child { grid-column: span 4; }
-      .form-panel:is([data-mode=video],[data-mode=grok-video]) #qualityRow .field:first-child { grid-column: span 6; }
-      .form-panel:is([data-mode=video],[data-mode=grok-video]) #qualityRow .field:last-child { grid-column: span 6; }
-      :is(#videoFields,#grokVideoFields) .field { grid-column: span 4; }
-      .form-panel:is([data-mode=video],[data-mode=grok-video]) #outputFields .field:first-child { grid-column: span 4; }
-      .form-panel:is([data-mode=video],[data-mode=grok-video]) #referenceField { grid-row: 1 / 4; }
-      .field > label, .hint { color: var(--muted); font-size: 13px; font-weight: 500; }
-      input:not(.file-input), select, textarea, .readonly-field, .upload-control {
+      #referenceField {
+        grid-row: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding-block: 6px 7px;
+        min-height: 0;
+        align-self: stretch;
+      }
+      #referenceField label { color: var(--muted); font-weight: 500; }
+      textarea {
         width: 100%;
-        min-width: 0;
-        background: var(--input);
+        flex: 1;
+        min-height: 0;
+        padding: 0 4px 0 0;
         color: var(--ink);
-        border: 1px solid var(--control);
-        border-radius: 6px;
-        padding: 0 10px;
-        min-height: 40px;
-        font-size: 15px;
+        line-height: 1.75;
+        font-size: 16px;
+        caret-color: var(--accent);
+        background: transparent;
+        border: 0;
+        border-radius: 4px;
+        overflow: auto;
+        resize: none;
       }
-      .readonly-field { display: flex; align-items: center; color: var(--muted); }
-      textarea { flex: 1; resize: vertical; padding: 10px 12px; line-height: 1.6; caret-color: var(--accent); min-height: 86px; max-height: 28vh; }
-      textarea::placeholder { color: var(--muted); }
-      .custom-size { display: flex; gap: 6px; }
-      .reference-field { grid-column: 2 / span 6; }
-      .upload-control { position: relative; gap: 6px; font-size: 14px; justify-content: space-between; }
-      .upload-button { display: inline-flex; gap: 8px; align-items: center; cursor: pointer; flex-shrink: 0; }
-      .upload-button::after { position: absolute; content: ""; inset: 0; }
-      .upload-status { color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
-      .reference-field:has(:disabled) .upload-control { opacity: .7; }
-      .reference-preview { display: flex; gap: 8px; overflow-x: auto; margin-top: 8px; }
+      textarea:focus-visible { outline-width: 1px; outline-offset: 4px; }
+      textarea::placeholder { color: var(--muted); opacity: 1; }
+      .reference-field { grid-area: 2 / 1; }
+      .reference-tools { display: flex; gap: 12px; align-items: center; height: 100%; }
+      .upload-control { width: 100%; gap: 20px; font-size: 13px; }
+      .reference-field:has(.reference-item) .upload-control { width: auto; flex: none; }
+      .upload-button { color: var(--accent); font-size: 15px; font-weight: 600; flex-shrink: 0; }
+      .upload-button .icon { width: 20px; height: 20px; }
+      .upload-count:empty { display: none; }
+      .upload-count { font-size: 13px; color: var(--muted); }
+      .upload-status { color: var(--muted); }
+      .reference-field:has(:disabled) .upload-button { opacity: .65; cursor: progress; }
+      .reference-field:has(.reference-item) .upload-status { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+      .reference-preview { display: flex; gap: 10px; min-width: 0; overflow-x: auto; padding-block: 2px; }
       .reference-item { position: relative; flex: none; }
-      .reference-item img { width: 64px; height: 64px; display: block; border-radius: 6px; object-fit: cover; }
-      .reference-remove { background: #121417cc; color: white; font-size: 20px; position: absolute; top: 0; right: 0; width: 24px; min-height: 24px; border-radius: 50%; }
-      .reference-remove:hover { color: white; }
-      .primary { font-weight: 600; color: var(--accent-ink); background: var(--accent); font-size: 15px; }
-      .primary:not(:disabled):hover { color: var(--accent-ink); filter: brightness(.94); }
-      #submitBtn { grid-column: span 6; align-self: start; }
-      .alert { grid-column: 1 / -1; overflow-wrap: anywhere; }
+      .reference-item img { width: 44px; height: 44px; display: block; border-radius: 7px; object-fit: cover; }
+      .reference-remove {
+        position: absolute;
+        top: 0;
+        right: 0;
+        width: 24px;
+        min-height: 24px;
+        border-radius: 50%;
+        background: #121417cc;
+        color: white;
+      }
+      .reference-remove:focus-visible { outline-offset: -2px; outline-color: white; }
+      .reference-remove:hover { background: #962623; color: white; }
+      .settings {
+        grid-area: 1 / 2;
+        container: settings / inline-size;
+        display: grid;
+        grid-template-columns: minmax(0,1.6fr) minmax(0,1fr) minmax(0,1.34fr);
+        grid-template-rows: 44px 44px;
+        gap: 12px;
+      }
+      .row { display: contents; }
+      #grokVideoFields {
+        display: grid;
+        grid-column: span 2;
+        grid-template-columns: minmax(0,1fr) minmax(0,1.3fr);
+        gap: inherit;
+      }
+      .settings .field {
+        position: relative;
+        display: flex;
+        align-items: center;
+        background: var(--input);
+        border-radius: 10px;
+        color: var(--ink);
+      }
+      .settings .field:has(select)::after {
+        position: absolute;
+        right: 15px;
+        width: 6px;
+        height: 6px;
+        margin-top: -3px;
+        content: "";
+        border-right: 1.5px solid var(--muted);
+        border-bottom: 1.5px solid var(--muted);
+        transform: rotate(45deg);
+        pointer-events: none;
+      }
+      .settings .field:has(select:hover, input:hover) { background: var(--tint); }
+      #qualityRow .field:first-child, [data-mode=image] #outputFields .field:first-child { grid-column: span 2; }
+      [data-mode=banana] #outputFields .field:first-child { grid-column: 1 / -1; }
+      .settings .field > label {
+        position: absolute;
+        left: 14px;
+        pointer-events: none;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .settings :is(select,input), .readonly-field {
+        width: 100%;
+        height: 100%;
+        min-width: 0;
+        border: 0;
+        padding: 0 14px 0 48px;
+        background: transparent;
+        font-size: 14px;
+        font-weight: 500;
+        text-align: right;
+        border-radius: inherit;
+      }
+      .settings select {
+        appearance: none;
+        padding-right: 34px;
+        text-align-last: right;
+        cursor: pointer;
+      }
+      .settings option { color: var(--ink); background: var(--surface); }
+      .compact-model { display: none; }
+      #generationType { padding-left: 71px; }
+      #grokVideoFields .readonly-field { padding-left: 58px; }
+      [data-mode=banana] :is(#size,#quality) { padding-left: 60px; }
+      .readonly-field { display: grid; align-items: center; color: var(--muted); }
+      .custom-size { display: flex; gap: 6px; }
+      #submitBtn { grid-area: 2 / 2; font-size: 16px; border-radius: 14px; }
+      #submitBtn .icon { width: 20px; height: 20px; }
+      .alert {
+        position: absolute;
+        bottom: calc(100% + 8px);
+        z-index: 1;
+        left: 50%;
+        transform: translateX(-50%);
+        width: max-content;
+        max-width: 100%;
+        padding: 10px 48px 10px 16px;
+        border-radius: 12px;
+        box-shadow: var(--shadow);
+        background: var(--surface);
+      }
+      #errorBox { max-height: 20vh; overflow-y: auto; overflow-wrap: anywhere; }
+      .alert button { position: absolute; right: 2px; top: 0; width: 40px; }
 
-      /* Account and independently scrollable history */
-      .rail { grid-area: rail; background: var(--surface); border-left: 1px solid var(--line); overflow-y: auto; }
-      #authPanel, .works-panel { padding: 0 24px; }
-      #authPanel { padding-block: 20px; border-bottom: 1px solid var(--line); }
+      /* Separate scroll area for the history, without an edge-to-edge panel. */
+      .rail { grid-area: rail; overflow-y: auto; }
+      .works-head {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        height: 54px;
+        padding-bottom: 10px;
+        background: var(--canvas);
+      }
+      #refreshWorksBtn { font-size: 14px; }
+      #refreshWorksBtn:focus-visible, .work-meta a:focus-visible { outline-offset: -1px; }
+      #emptyWorks { min-height: 100px; font-size: 13px; }
+      .works-list { display: grid; gap: 32px; }
+      .works-list .image-card { min-width: 0; }
+      .works-list :is(img,video) { aspect-ratio: 16/9; }
+      .work-meta {
+        display: grid;
+        grid-template-columns: minmax(0,1fr) auto;
+        align-items: center;
+        gap: 0 8px;
+      }
+      .work-prompt { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .work-meta a { grid-area: 1 / 2; font-size: 13px; }
+      .work-info { grid-column: 1 / -1; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+      .shell:has(#authPanel:not(.hidden)) { --rail: clamp(232px, 19vw, 280px); }
+      #authPanel { margin: 6px 0 24px; padding: 18px; background: var(--surface); border-radius: 18px; }
       #authForm { display: grid; gap: 12px; margin-top: 16px; }
       #authForm .field { display: grid; gap: 6px; }
+      #authForm input {
+        min-height: 44px;
+        width: 100%;
+        min-width: 0;
+        padding-inline: 12px;
+        font-size: 16px;
+        background: var(--input);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+      }
+      #authForm label, .hint { color: var(--muted); font-size: 13px; }
+      .hint { overflow-wrap: anywhere; }
       .actions { gap: 10px; }
-      .actions button { flex: 1; }
-      .works-head { height: 56px; background: var(--surface); position: sticky; top: 0; z-index: 1; }
-      #emptyWorks { min-height: 156px; font-size: 13px; }
-      .works-list { display: grid; gap: 20px; padding-bottom: 12px; }
-      .works-list:empty { display: none; }
-      .works-list .image-card { min-width: 0; }
-      .works-list :is(img,video) { aspect-ratio: 16/9; background: var(--canvas); border-radius: 4px; }
-      .work-meta { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 2px 8px; margin-top: 8px; }
-      .work-prompt { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .work-meta a { grid-area: 1 / 2 / 3 / 3; color: var(--accent); font-size: 13px; }
-      .work-info { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+      .actions button { flex: 1; min-height: 44px; }
 
-      @media (min-width: 1031px) and (max-width: 1320px) {
-        .form-panel[data-mode=image] select { font-size: 14px; padding-inline: 6px; }
-        .form-panel .composer { grid-template-columns: minmax(0,.85fr) repeat(12,minmax(0,.09fr)); }
+      @media (prefers-reduced-motion: no-preference) {
+        .loader { animation: spin 1s linear infinite; }
+        button, a, .settings .field { transition: background-color .14s ease-out, color .14s ease-out; }
+        .mode-switch::before { transition: transform .19s cubic-bezier(.2,.75,.25,1); }
       }
-      @media (max-width: 1180px) {
+      @keyframes spin { to { transform: rotate(360deg); } }
+
+      /* On compact screens, keep metadata outside the artwork in a horizontal header. */
+      @media (max-width: 1199px) {
+        .shell { grid-template-rows: 68px minmax(220px,1fr) auto; }
+        .topbar, .account, .profile-summary { gap: 16px; }
+        .result-panel {
+          grid-template-areas: "status details" "media media";
+          grid-template-columns: minmax(0,1fr) auto;
+          grid-template-rows: 50px minmax(0,1fr);
+          margin-right: 24px;
+          padding: 0 0 20px;
+          gap: 0 8px;
+        }
+        .result-head, .result-tools, .result-caption { display: flex; flex-direction: row; gap: 12px; align-items: center; padding: 0; }
+        .status, .result-caption strong { margin: 0; }
+        .result-caption { order: -1; font-size: 12px; margin-top: 0; }
+        .form-panel { width: calc(100% - 24px); justify-self: start; padding-inline: 20px; }
+        .composer { column-gap: 20px; }
+        .settings { gap: 12px 8px; }
+        .settings .field > label { left: 9px; }
+        .settings :is(select, input), .readonly-field { padding-inline: 40px 8px; }
+        .settings select { padding-right: 25px; }
+        .settings .field:has(select)::after { right: 10px; }
+        #generationType { padding-left: 64px; }
         .brand-desc { display: none; }
-        .topbar, .account, .profile-summary { gap: 14px; }
-        .form-panel .composer { grid-template-columns: minmax(0,.65fr) repeat(12,minmax(0,.1fr)); column-gap: 8px; }
-        .mode-option { font-size: 14px; }
-        #authPanel, .works-panel { padding-inline: 16px; }
-        input:not(.file-input), select, .readonly-field { padding-inline: 6px; font-size: 14px; }
-        .upload-control { padding-inline: 8px; }
-        .upload-button { gap: 4px; }
+        .upload-control { gap: 8px; }
       }
-      @media (max-width: 1030px) {
-        .form-panel .composer { grid-template-columns: repeat(12,minmax(0,1fr)); }
-        .composer #referenceField { grid-area: auto / 1 / auto / -1; }
-        .reference-field { grid-column: 1 / span 6; }
-        textarea { min-height: 72px; }
-        .mode-switch { width: min(380px, 65%); }
-        .tasks { flex-wrap: wrap; justify-content: end; gap: 0 8px; }
+      @media (max-width: 1000px) {
+        .composer { grid-template-columns: minmax(0,1fr) 406px; gap: 12px 16px; }
+        .reference-tools { gap: 6px; }
+        .upload-button { font-size: 14px; }
+        .upload-status { font-size: 12px; }
         .tasks:has(#stopBtn:not(.hidden)) .task-id { display: none; }
-        .shell { min-height: 680px; }
       }
-      @media (max-width: 860px) {
+      @media (max-width: 940px) {
         .shell {
           height: auto;
           min-height: 100dvh;
           grid-template-columns: minmax(0,1fr);
           grid-template-rows: 56px auto auto auto 1fr;
           grid-template-areas: "head" "auth" "result" "form" "works";
+          padding: 0 10px 20px;
         }
         .rail { display: contents; }
-        #authPanel { grid-area: auth; display: none; background: var(--surface); }
+        .topbar { padding: 0 6px; }
+        .account, .topbar { gap: 12px; }
+        .themes { padding: 0; }
+        .themes button, summary, .mode-option, button, a, .upload-button { min-height: 44px; }
+        .themes button { width: 44px; }
+        .profile-summary span:not(:first-child) { display: none; }
+        #authPanel { grid-area: auth; display: none; margin-bottom: 0; }
         #authPanel.expanded { display: block; }
         #openAuth { display: inline-flex; }
-        .works-panel { grid-area: works; margin-top: 12px; padding-bottom: max(16px,env(safe-area-inset-bottom)); background: var(--surface); }
-        .works-head { position: static; }
-        .works-list { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px 12px; }
-        .work-meta { margin-top: 4px; }
-        .work-info { line-height: 1.4; }
-        .result-panel { grid-template-rows: auto auto; }
-        .result-head { min-height: 48px; gap: 10px; }
-        .empty { min-height: clamp(148px,24vh,240px); padding-bottom: 16px; }
-        .empty strong { font-size: 16px; }
-        .empty span { font-size: 13px; }
-        .canvas-icon { height: 42px; width: 56px; margin-bottom: 2px; }
+        .result-panel {
+          grid-template-rows: 54px auto;
+          margin-inline: 6px;
+          padding-bottom: 20px;
+        }
         .gallery { grid-auto-rows: auto; }
         .gallery .image-card { grid-template-rows: auto auto; }
         .gallery :is(img,video) { height: auto; max-height: 44dvh; }
-        .image-actions { min-height: 36px; font-size: 12px; }
-        .themes { padding: 0; }
-        .themes button, summary, button, a, #submitBtn, select, .readonly-field, .upload-control, input:not(.file-input) { min-height: 44px; }
-        .themes button { width: 44px; }
-        .reference-remove::before { content: ""; position: absolute; inset: -4px -4px -16px -16px; }
-        .mode-bar { flex-wrap: wrap; }
+        .empty { min-height: clamp(184px,24vh,244px); padding-inline: 4px; }
+        .empty strong { font-size: 16px; }
+        .empty span { font-size: 13px; max-width: 32em; }
+        .canvas-icon { height: 46px; width: 56px; margin-bottom: 2px; }
+        .form-panel { width: 100%; padding-inline: 16px; }
+        .works-panel { grid-area: works; margin-top: 14px; padding: 0 6px max(16px,env(safe-area-inset-bottom)); }
+        .works-head { position: static; padding-bottom: 0; height: 48px; }
+        .works-list { grid-template-columns: repeat(auto-fill,minmax(min(156px,100%),1fr)); gap: 18px 12px; }
+        .reference-remove::before { content: ""; position: absolute; inset: 0 0 -20px -20px; }
+      }
+      @media (max-width: 760px) {
+        .result-panel:has(.result-caption:not(.hidden)) {
+          grid-template-areas: "status preview" "details preview" "media media";
+          grid-template-rows: 30px 24px auto;
+        }
+        .result-tools { display: contents; }
+        #openMedia { grid-area: preview; align-self: center; }
+        .result-caption { grid-area: details; align-self: start; gap: 8px; white-space: nowrap; overflow-x: auto; }
+        .form-panel { padding: 10px 16px 16px; }
+        .mode-bar { margin-bottom: 10px; }
         .mode-switch { width: 100%; }
-        .tasks { display: none; }
-        .tasks:has(#stopBtn:not(.hidden)) { display: flex; width: 100%; justify-content: space-between; }
-        .tasks:has(#stopBtn:not(.hidden)) .task-id { display: inline; }
-        .form-panel { padding-block: 8px 16px; }
-        .reference-field { grid-column: 1/-1; }
-        #submitBtn { grid-column: 1/-1; min-height: 48px; }
-        .reference-preview { padding-block: 4px; }
-        .composer { gap: 12px 8px; }
-        textarea, input:not(.file-input), select { font-size: 16px; }
-        textarea { min-height: 86px; }
-        .profile-summary span:not(:first-child) { display: none; }
-        .account, .topbar { gap: 12px; }
+        .mode-option { font-size: 14px; }
+        .tasks { position: absolute; top: 55px; right: 16px; }
+        .task-id { display: none; }
+        #stopBtn { padding-inline: 6px; }
+        .composer {
+          grid-template-columns: minmax(0,1fr);
+          grid-template-rows: 98px 44px 100px 52px;
+          gap: 12px;
+        }
+        #referenceField { padding: 0; gap: 4px; }
+        textarea { line-height: 1.5; }
+        .settings { grid-area: 3 / 1; }
+        #submitBtn { grid-area: 4 / 1; }
+        .upload-control { justify-content: space-between; }
+        .upload-status { font-size: 13px; }
+        .reference-tools { gap: 12px; }
+        .alert { max-width: calc(100% - 12px); }
+        .alert button { min-height: 40px; }
       }
       @media (max-width: 600px) {
-        h1 { font-size: 18px; gap: 5px; }
+        h1 { font-size: 18px; gap: 6px; }
         h1 .icon { width: 23px; height: 23px; }
         h2 { font-size: 16px; }
         #userEmail, summary .dot { display: none; }
         summary::before { content: "账户"; }
         summary { gap: 2px; }
-        .status { flex: 1; font-size: 12px; }
-        .status .dot { display: none; }
+        .result-head { gap: 8px; }
+        .status { font-size: 12px; }
+        .status .dot:not(.done) { display: none; }
         #openMedia { font-size: 13px; gap: 4px; }
         .profile-summary b { margin: 0; font-size: 13px; }
-        .account,.topbar { gap: 8px; }
+        .account, .topbar { gap: 8px; }
         .mode-option { font-size: 13px; }
-        .composer { gap: 12px 8px; }
-        .composer #referenceField { order: -2; }
-        .reference-field { order: -1; }
-        .form-panel[data-mode=image] #qualityRow .field:first-child { grid-column: span 12; }
-        .form-panel[data-mode=image] #qualityRow .field:last-child { grid-column: span 4; }
-        .form-panel[data-mode=image] #outputFields .field { grid-column: span 4; }
-        .work-info { font-size: 11px; }
+        .mode-option:not(:first-child) { justify-content: center; }
+        .mode-option:last-child { justify-content: end; }
+        .mode-switch::before { display: none; }
+        .mode-option { position: relative; }
+        .mode-option.is-active::after { content: ""; position: absolute; bottom: 3px; width: 28px; height: 3px; background: currentColor; border-radius: 2px; }
+      }
+      @media (max-width: 500px) {
+        .settings { grid-template-columns: minmax(0,1.4fr) minmax(0,1fr) minmax(112px,1.25fr); }
+        .settings .field > label { left: 9px; font-size: 12px; }
+        .settings :is(select,input), .readonly-field { font-size: 13px; padding-left: 37px; }
+        .settings select { padding-right: 22px; }
+        .settings .field:has(select)::after { right: 9px; }
+        [data-mode=banana] :is(#size,#quality) { padding-left: 48px; }
+      }
+      /* Keep the full native menu. The closed control uses the variant name on narrow screens. */
+      @container settings (max-width: 475px) {
+        [data-mode=image] #model { color: transparent; }
+        [data-mode=image] .compact-model {
+          display: block;
+          position: absolute;
+          right: 26px;
+          pointer-events: none;
+          font-size: 13px;
+          font-weight: 500;
+        }
+      }
+      @container settings (max-width: 388px) {
+        label[for=generationType] span { display: none; }
+        #generationType { padding-left: 37px; }
+        #grokVideoFields .readonly-field { padding-left: 48px; }
+      }
+      @container settings (max-width: 320px) {
+        .settings .field > label { top: 3px; line-height: 16px; }
+        #imageForm .settings .field :is(select,input,.readonly-field) {
+          padding-block: 17px 0;
+          padding-left: 9px;
+          text-align: left;
+          text-align-last: left;
+        }
+        .settings .field:has(select)::after { top: 21px; }
+        [data-mode=image] .compact-model { top: 21px; left: 9px; right: auto; }
+        label[for=generationType] span { display: inline; }
       }
       @media (max-width: 380px) {
         .profile-summary { display: none; }
+        .mode-option { font-size: 12px; }
+        .form-panel { padding-inline: 12px; }
+        .result-head { gap: 6px; }
+        .status { line-height: 1.3; }
+        .work-info { font-size: 12px; }
+      }
+      @media (max-width: 389px) {
+        .result-panel:has(.result-caption:not(.hidden)) {
+          grid-template-areas: "status preview" "details details" "media media";
+          grid-template-rows: 32px 22px auto;
+        }
+        #openMedia { min-height: 32px; }
+      }
+      @media (max-width: 309px) {
         .mode-switch { grid-template-columns: repeat(2,1fr); }
-        .form-panel[data-mode=banana] #qualityRow .field:first-child { grid-column: span 12; }
-        .form-panel[data-mode=banana] #qualityRow .field:last-child,
-        .form-panel[data-mode=banana] #outputFields .field:first-child { grid-column: span 6; }
-        .works-list { grid-template-columns: 1fr; }
+        .mode-option:first-child, .mode-option:last-child { justify-content: center; }
+        .tasks { top: 99px; right: 12px; }
       }
     </style>
   </head>
@@ -427,10 +675,16 @@
           <span class="status" role="status">
             <span id="statusDot" class="dot"></span><span id="statusText">待登录</span>
           </span>
+        </div>
+        <div class="result-tools">
           <a id="openMedia" class="hidden" target="_blank" rel="noreferrer">
             <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg>
             <span>预览原图</span>
           </a>
+          <div id="mediaCaption" class="result-caption hidden">
+            <strong></strong>
+            <span></span>
+          </div>
         </div>
         <div id="emptyState" class="empty">
           <div id="resultLoader" class="loader hidden"></div>
@@ -498,93 +752,6 @@
             ></textarea>
           </div>
 
-          <div id="qualityRow" class="row">
-            <div class="field">
-              <label for="model">模型</label>
-              <select id="model" name="model" required>
-                <option value="gpt-image-2.5-flare" selected>GPT Image 2.5 Flare（极速）</option>
-                <option value="gpt-image-2.5-sunburst">GPT Image 2.5 Sunburst（高级）</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="size">尺寸</label>
-              <select id="size" name="size">
-                <option value="auto" selected>auto</option>
-                <option value="3840x2160">4K</option>
-                <option value="2560x1440">2K</option>
-                <option value="1:1">1:1</option>
-                <option value="16:9">16:9</option>
-                <option value="9:16">9:16</option>
-              </select>
-              <div id="customSizeFields" class="custom-size hidden">
-                <input
-                  id="customWidth"
-                  name="customWidth"
-                  type="number"
-                  min="16"
-                  max="3840"
-                  step="16"
-                  placeholder="宽度"
-                />
-                <input
-                  id="customHeight"
-                  name="customHeight"
-                  type="number"
-                  min="16"
-                  max="3840"
-                  step="16"
-                  placeholder="高度"
-                />
-              </div>
-            </div>
-          </div>
-
-          <div id="videoFields" class="row hidden">
-            <div class="field">
-              <label for="generationType">生成模式</label>
-              <select id="generationType" name="generationType">
-                <option value="TEXT" selected>文生视频</option>
-                <option value="FIRST&LAST">首尾帧</option>
-                <option value="REFERENCE">参考图</option>
-              </select>
-            </div>
-            <div class="field">
-              <label>时长</label>
-              <div class="readonly-field">8S</div>
-            </div>
-          </div>
-
-          <div id="grokVideoFields" class="row hidden">
-            <div class="field">
-              <label for="grokDuration">时长</label>
-              <select id="grokDuration" name="grokDuration">
-                <option value="6" selected>6S</option>
-                <option value="10">10S</option>
-                <option value="15">15S</option>
-              </select>
-            </div>
-            <div class="field">
-              <label>参考图</label>
-              <div class="readonly-field">最多 1 张</div>
-            </div>
-          </div>
-
-          <div class="row" id="outputFields">
-            <div class="field">
-              <label for="quality">质量</label>
-              <select id="quality" name="quality">
-                <option value="auto">auto</option>
-                <option value="low">low</option>
-                <option value="medium">medium</option>
-                <option value="high">high</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="n">数量</label>
-              <input id="n" name="n" type="number" min="1" max="4" value="1" />
-            </div>
-          </div>
-
           <div class="reference-field">
             <label for="referenceFiles">参考图</label>
             <div class="reference-tools">
@@ -600,10 +767,101 @@
                 <label class="upload-button" for="referenceFiles">
                   <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-6 6 6-6 6 6M3 14v6h18v-6"/></svg>
                   上传参考图
+                  <span class="upload-count" aria-hidden="true"></span>
                 </label>
-                <span id="referenceFileStatus" class="upload-status">未选择图片</span>
+                <span id="referenceFileStatus" class="upload-status" role="status">未选择图片</span>
               </div>
               <div id="referencePreview" class="reference-preview hidden"></div>
+            </div>
+          </div>
+
+          <div class="settings">
+            <div id="qualityRow" class="row">
+              <div class="field">
+                <label for="model">模型</label>
+                <select id="model" name="model" required>
+                  <option value="gpt-image-2.5-flare" selected>GPT Image 2.5 Flare（极速）</option>
+                  <option value="gpt-image-2.5-sunburst">GPT Image 2.5 Sunburst（高级）</option>
+                </select>
+                <span class="compact-model" aria-hidden="true"></span>
+              </div>
+              <div class="field">
+                <label for="size">尺寸</label>
+                <select id="size" name="size">
+                  <option value="auto" selected>auto</option>
+                  <option value="3840x2160">4K</option>
+                  <option value="2560x1440">2K</option>
+                  <option value="1:1">1:1</option>
+                  <option value="16:9">16:9</option>
+                  <option value="9:16">9:16</option>
+                </select>
+                <div id="customSizeFields" class="custom-size hidden">
+                  <input
+                    id="customWidth"
+                    name="customWidth"
+                    type="number"
+                    min="16"
+                    max="3840"
+                    step="16"
+                    placeholder="宽度"
+                  />
+                  <input
+                    id="customHeight"
+                    name="customHeight"
+                    type="number"
+                    min="16"
+                    max="3840"
+                    step="16"
+                    placeholder="高度"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div id="videoFields" class="row hidden">
+              <div class="field">
+                <label for="generationType"><span>生成</span>模式</label>
+                <select id="generationType" name="generationType">
+                  <option value="TEXT" selected>文生视频</option>
+                  <option value="FIRST&LAST">首尾帧</option>
+                  <option value="REFERENCE">参考图</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>时长</label>
+                <div class="readonly-field">8S</div>
+              </div>
+            </div>
+
+            <div id="grokVideoFields" class="row hidden">
+              <div class="field">
+                <label for="grokDuration">时长</label>
+                <select id="grokDuration" name="grokDuration">
+                  <option value="6" selected>6S</option>
+                  <option value="10">10S</option>
+                  <option value="15">15S</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>参考图</label>
+                <div class="readonly-field">最多 1 张</div>
+              </div>
+            </div>
+
+            <div class="row" id="outputFields">
+              <div class="field">
+                <label for="quality">质量</label>
+                <select id="quality" name="quality">
+                  <option value="auto">auto</option>
+                  <option value="low">low</option>
+                  <option value="medium">medium</option>
+                  <option value="high">high</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="n">数量</label>
+                <input id="n" name="n" type="number" min="1" max="4" value="1" />
+              </div>
             </div>
           </div>
 
@@ -611,7 +869,12 @@
             <svg class="icon" aria-hidden="true"><use href="#spark"/></svg>
             <span>生成图片</span>
           </button>
-          <div id="errorBox" role="alert" class="alert hidden"></div>
+        </div>
+        <div class="alert hidden">
+          <div id="errorBox" role="alert" tabindex="0"></div>
+          <button id="dismissError" type="button" aria-label="关闭错误提示">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg>
+          </button>
         </div>
       </form>
 
@@ -702,6 +965,7 @@
       const grokDurationSelect = document.querySelector("#grokDuration");
 
       const openMedia = document.querySelector("#openMedia");
+      const mediaCaption = document.querySelector("#mediaCaption");
       const authPanel = document.querySelector("#authPanel");
       const openAuth = document.querySelector("#openAuth");
       const accountMenu = document.querySelector("#accountMenu");
@@ -816,8 +1080,10 @@
 
       function showError(message) {
         errorBox.textContent = message;
-        errorBox.classList.toggle("hidden", !message);
+        errorBox.parentElement.classList.toggle("hidden", !message);
       }
+
+      document.querySelector("#dismissError").addEventListener("click", () => showError(""));
 
       function setAuthMessage(message) {
         authMessage.textContent = message || "";
@@ -943,12 +1209,15 @@
             (src, index) => `
               <div class="reference-item">
                 <img src="${escapeHtml(src)}" alt="参考图" loading="lazy" />
-                <button class="reference-remove" type="button" data-reference-index="${index}" aria-label="删除参考图">×</button>
+                <button class="reference-remove" type="button" data-reference-index="${index}" aria-label="删除参考图 ${index + 1}">
+                  <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg>
+                </button>
               </div>
             `,
           )
           .join("");
         referencePreview.classList.toggle("hidden", items.length === 0);
+        document.querySelector(".upload-count").textContent = items.length ? `${items.length} 张` : "";
         referenceFileStatus.textContent =
           uploadedReferenceImages.length > 0
             ? `已上传 ${uploadedReferenceImages.length} 张图片`
@@ -1025,6 +1294,14 @@
         };
       }
 
+      function updateModelLabel() {
+        const label = modelSelect.selectedOptions[0].textContent;
+        modelSelect.title = label;
+        document.querySelector(".compact-model").textContent = label.replace(/^GPT Image [\d.]+ /, "");
+      }
+
+      modelSelect.addEventListener("change", updateModelLabel);
+
       function updateModeUI() {
         const copy = getModeCopy();
         const isVeoVideo = generationMode === "video";
@@ -1041,6 +1318,7 @@
           button.setAttribute("aria-pressed", String(isActive));
         });
         setSelectOptions(modelSelect, options.model);
+        updateModelLabel();
         setSelectOptions(sizeSelect, options.size);
         setSelectOptions(qualitySelect, options.quality);
         sizeSelect.value = isVideoLike ? "16:9" : "auto";
@@ -1069,6 +1347,7 @@
       function setResultLoading(isLoading) {
         const copy = getModeCopy();
         openMedia.classList.add("hidden");
+        mediaCaption.classList.add("hidden");
         gallery.classList.add("hidden");
         emptyState.classList.remove("hidden");
         resultLoader.classList.toggle("hidden", !isLoading);
@@ -1091,6 +1370,10 @@
       }
 
       function renderMedia(urls, mediaType = "image", caption = "") {
+        const [modelLabel, ...settings] = caption.split("  /  ");
+        mediaCaption.querySelector("strong").textContent = modelLabel;
+        mediaCaption.querySelector("span").textContent = settings.join(" / ");
+        mediaCaption.classList.toggle("hidden", !caption);
         openMedia.classList.toggle("hidden", urls.length !== 1);
         openMedia.href = toMediaSrc(urls[0]);
         openMedia.querySelector("span").textContent = mediaType === "video" ? "预览视频" : "预览原图";
@@ -1105,7 +1388,7 @@
               <article class="image-card">
                 ${preview}
                 <div class="image-actions">
-                  <span>${label}</span><span class="caption">${escapeHtml(caption)}</span>
+                  <span>${label}</span>
                   <a href="${src}" target="_blank" rel="noreferrer">预览</a>
                 </div>
               </article>
@@ -1182,7 +1465,7 @@
           activeTasks.delete(task.id);
           updateTaskControls();
           await loadMe();
-          updateActiveStatus("生成完成，已保存到作品", "done");
+          updateActiveStatus("已保存到作品", "done");
         }
       }
 
@@ -1202,7 +1485,7 @@
             updateTaskControls();
             await loadMe();
             await loadWorks();
-            updateActiveStatus("生成完成，已保存到作品", "done");
+            updateActiveStatus("已保存到作品", "done");
             return;
           }
 
@@ -1376,7 +1659,7 @@
             renderMedia(result.images, "image", caption);
             await loadMe();
             await loadWorks();
-            updateActiveStatus("生成完成，已保存到作品", "done");
+            updateActiveStatus("已保存到作品", "done");
             return;
           }
           const task = {
