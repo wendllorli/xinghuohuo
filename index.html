@@ -824,8 +824,8 @@
               <div class="field">
                 <label for="model">模型</label>
                 <select id="model" name="model" required>
-                  <option value="gpt-image-2.5-flare" selected>GPT Image 2.5 Flare（极速）</option>
-                  <option value="gpt-image-2.5-sunburst">GPT Image 2.5 Sunburst（高级）</option>
+                  <option value="gpt-image-2.6-flare" selected>GPT Image 2.6 Flare（极速）</option>
+                  <option value="gpt-image-2.6-sunburst">GPT Image 2.6 Sunburst（高级）</option>
                 </select>
                 <span class="compact-model" aria-hidden="true"></span>
               </div>
@@ -1061,8 +1061,8 @@
 
       const imageOptions = {
         model: [
-          { value: "gpt-image-2.5-flare", label: "GPT Image 2.5 Flare（极速）" },
-          { value: "gpt-image-2.5-sunburst", label: "GPT Image 2.5 Sunburst（高级）" },
+          { value: "gpt-image-2.6-flare", label: "GPT Image 2.6 Flare（极速）" },
+          { value: "gpt-image-2.6-sunburst", label: "GPT Image 2.6 Sunburst（高级）" },
         ],
         size: [
           "auto",
@@ -1712,6 +1712,10 @@
         let size = "auto";
         if (!prompt || !model) {
           showError("请填写提示词和模型。");
+          return;
+        }
+        if (generationMode === "image" && Array.from(prompt).length > 5000) {
+          showError("GPT Image 提示词不能超过 5000 个字符。");
           return;
         }
         try {

@@ -1,7 +1,8 @@
 const API_BASE = "https://duomiapi.com/v1";
 const BANANA_API_URL = "https://duomiapi.com/api/gemini/nano-banana";
 const BANANA_MODEL = "gemini-nano-banana-3";
-const IMAGE_MODELS = ["gpt-image-2.5-flare", "gpt-image-2.5-sunburst", BANANA_MODEL];
+const DEFAULT_IMAGE_MODEL = "gpt-image-2.6-flare";
+const IMAGE_MODELS = [DEFAULT_IMAGE_MODEL, "gpt-image-2.6-sunburst", BANANA_MODEL];
 const GROK_VIDEO_MODEL = "grok-video-1.5";
 const SESSION_COOKIE = "xh_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
@@ -178,7 +179,7 @@ async function createImageTask(request, env) {
 
   const body = await readJson(request);
   const prompt = String(body.prompt || "").trim();
-  const requestedModel = String(body.model || "gpt-image-2.5-flare").trim();
+  const requestedModel = String(body.model || DEFAULT_IMAGE_MODEL).trim();
   const model = validateEnum(requestedModel, IMAGE_MODELS, "暂不支持该图片模型。");
   const isBanana = model === BANANA_MODEL;
   const n = isBanana ? 1 : clampInt(body.n, 1, 4);
@@ -186,13 +187,16 @@ async function createImageTask(request, env) {
     ? validateEnum(String(body.image_size || "2K"), ["2K", "4K"], "Banana 3 仅支持 2K 和 4K 分辨率。")
     : validateSize(String(body.size || "auto"));
   const bananaAspectRatio = isBanana ? validateBananaAspectRatio(String(body.aspect_ratio || "auto")) : "";
-  const quality = isBanana ? "auto" : String(body.quality || "auto");
+  const quality = isBanana
+    ? "auto"
+    : validateEnum(String(body.quality || "auto"), ["auto", "low", "medium", "high"], "图片质量不正确。");
   const images = isBanana
     ? validateBananaImages(body.image_urls)
-    : Array.isArray(body.image)
-      ? body.image.filter(Boolean)
-      : [];
+    : [body.image].flat().filter((image) => typeof image === "string" && image.trim());
   if (!prompt) throw httpError(400, "请填写提示词。");
+  if (!isBanana && Array.from(prompt).length > 5000) {
+    throw httpError(400, "GPT Image 提示词不能超过 5000 个字符。");
+  }
 
   await ensureQuota(env, membership, n);
 
@@ -209,7 +213,7 @@ async function createImageTask(request, env) {
         prompt,
         n,
         size,
-        quality,
+        quality: quality === "auto" ? undefined : quality,
       };
   if (!isBanana && images.length > 0) upstreamPayload.image = images;
 
