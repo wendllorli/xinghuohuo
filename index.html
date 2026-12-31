@@ -398,7 +398,74 @@
         cursor: pointer;
       }
       .settings option { color: var(--ink); background: var(--surface); }
-      .compact-model { display: none; }
+      /* The original select remains the form value and the fallback for other modes. */
+      #model[aria-hidden=true] { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+      .model-trigger {
+        width: 100%;
+        height: 100%;
+        min-width: 0;
+        padding: 0 34px 0 46px;
+        color: var(--ink);
+        border-radius: inherit;
+        justify-content: flex-end;
+        white-space: nowrap;
+      }
+      .model-trigger:hover, .model-trigger[aria-expanded=true] {
+        color: var(--ink);
+        box-shadow: inset 0 0 0 1px var(--accent);
+      }
+      .model-trigger:focus-visible { outline-offset: 2px; }
+      .settings .model-field:has([aria-expanded=true])::after {
+        transform: rotate(225deg);
+        margin-top: 3px;
+        border-color: var(--accent);
+      }
+      .model-tier {
+        flex: none;
+        color: var(--accent);
+        background: var(--tint);
+        font-size: 12px;
+        font-weight: 500;
+        padding: 1px 7px;
+        line-height: 18px;
+        border-radius: 6px;
+      }
+      .model-list {
+        position: absolute;
+        z-index: 2;
+        left: 0;
+        bottom: calc(100% + 8px);
+        width: max(100%, min(306px, 100vw - 52px));
+        margin: 0;
+        padding: 6px;
+        list-style: none;
+        color: var(--ink);
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 15px;
+        box-shadow: 0 6px 24px rgb(0 0 0 / 11%), 0 2px 6px rgb(0 0 0 / 5%);
+      }
+      .model-list.below { top: calc(100% + 8px); bottom: auto; }
+      .model-list [role=option] {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 48px;
+        padding: 6px 12px;
+        border-radius: 9px;
+        font-weight: 500;
+        cursor: pointer;
+      }
+      .model-list [role=option] + [role=option] { margin-top: 4px; }
+      .model-list .model-tier { margin-left: auto; background: var(--input); color: var(--muted); }
+      .model-list .icon { visibility: hidden; }
+      .model-list [aria-selected=true] { background: var(--tint); color: var(--accent); }
+      .model-list [aria-selected=true] .icon { visibility: visible; }
+      .model-list [aria-selected=true] .model-tier { color: inherit; background: var(--surface); }
+      .model-list .highlight { outline: 1px solid var(--accent); outline-offset: -1px; }
+      @media (hover: hover) {
+        .model-list [aria-selected=false]:hover { background: var(--input); }
+      }
       #generationType { padding-left: 71px; }
       #grokVideoFields .readonly-field { padding-left: 58px; }
       [data-mode=banana] :is(#size,#quality) { padding-left: 60px; }
@@ -471,6 +538,7 @@
       .actions button { flex: 1; min-height: 44px; }
 
       @media (prefers-reduced-motion: no-preference) {
+        .model-field::after { transition: transform .16s ease-out; }
         .loader { animation: spin 1s linear infinite; }
         button, a, .settings .field { transition: background-color .14s ease-out, color .14s ease-out; }
         .mode-switch::before { transition: transform .19s cubic-bezier(.2,.75,.25,1); }
@@ -574,6 +642,7 @@
         #referenceField { padding: 0; gap: 4px; }
         textarea { line-height: 1.5; }
         .settings { grid-area: 3 / 1; }
+        .model-list { width: 100cqi; }
         #submitBtn { grid-area: 4 / 1; }
         .upload-control { justify-content: space-between; }
         .upload-status { font-size: 13px; }
@@ -612,17 +681,11 @@
         .settings .field:has(select)::after { right: 9px; }
         [data-mode=banana] :is(#size,#quality) { padding-left: 48px; }
       }
-      /* Keep the full native menu. The closed control uses the variant name on narrow screens. */
+      /* Keep the full model names in the menu, even when the trigger is compact. */
       @container settings (max-width: 475px) {
-        [data-mode=image] #model { color: transparent; }
-        [data-mode=image] .compact-model {
-          display: block;
-          position: absolute;
-          right: 26px;
-          pointer-events: none;
-          font-size: 13px;
-          font-weight: 500;
-        }
+        .model-trigger .model-prefix { display: none; }
+        .model-trigger { padding-inline: 38px 26px; font-size: 13px; gap: 6px; }
+        .model-trigger .model-tier { padding-inline: 5px; }
       }
       @container settings (max-width: 388px) {
         label[for=generationType] span { display: none; }
@@ -638,7 +701,8 @@
           text-align-last: left;
         }
         .settings .field:has(select)::after { top: 21px; }
-        [data-mode=image] .compact-model { top: 21px; left: 9px; right: auto; }
+        .model-trigger { padding: 17px 23px 0 9px; justify-content: flex-start; }
+        .model-list [role=option] { padding-inline: 8px; gap: 5px; font-size: 13px; }
         label[for=generationType] span { display: inline; }
       }
       @media (max-width: 380px) {
@@ -821,13 +885,15 @@
 
           <div class="settings">
             <div id="qualityRow" class="row">
-              <div class="field">
-                <label for="model">模型</label>
+              <div class="field model-field">
+                <label for="model" id="modelLabel">模型</label>
                 <select id="model" name="model" required>
                   <option value="gpt-image-2.6-flare" selected>GPT Image 2.6 Flare（极速）</option>
                   <option value="gpt-image-2.6-sunburst">GPT Image 2.6 Sunburst（高级）</option>
                 </select>
-                <span class="compact-model" aria-hidden="true"></span>
+                <button id="modelTrigger" type="button" class="model-trigger hidden" role="combobox"
+                  aria-labelledby="modelLabel" aria-expanded="false" aria-controls="modelList"></button>
+                <ul id="modelList" class="model-list" role="listbox" aria-labelledby="modelLabel" hidden></ul>
               </div>
               <div class="field">
                 <label for="size">尺寸</label>
@@ -1001,6 +1067,8 @@
       const referenceFileStatus = document.querySelector("#referenceFileStatus");
       const referencePreview = document.querySelector("#referencePreview");
       const modelSelect = document.querySelector("#model");
+      const modelTrigger = document.querySelector("#modelTrigger");
+      const modelList = document.querySelector("#modelList");
       const sizeSelect = document.querySelector("#size");
       const customSizeFields = document.querySelector("#customSizeFields");
       const qualitySelect = document.querySelector("#quality");
@@ -1059,11 +1127,12 @@
       let undoTimer;
       let generationMode = "image";
 
+      const imageModelFamily = "GPT Image 2.6";
       const imageOptions = {
         model: [
-          { value: "gpt-image-2.6-flare", label: "GPT Image 2.6 Flare（极速）" },
-          { value: "gpt-image-2.6-sunburst", label: "GPT Image 2.6 Sunburst（高级）" },
-        ],
+          { value: "gpt-image-2.6-flare", variant: "Flare", tier: "极速" },
+          { value: "gpt-image-2.6-sunburst", variant: "Sunburst", tier: "高级" },
+        ].map((item) => ({ ...item, label: `${imageModelFamily} ${item.variant}（${item.tier}）` })),
         size: [
           "auto",
           { value: "3840x2160", label: "4K" },
@@ -1345,12 +1414,88 @@
         };
       }
 
-      function updateModelLabel() {
-        const label = modelSelect.selectedOptions[0].textContent;
-        modelSelect.title = label;
-        document.querySelector(".compact-model").textContent = label.replace(/^GPT Image [\d.]+ /, "");
+      function modelName(item) {
+        return `<span><span class="model-prefix">${imageModelFamily} </span>${item.variant}</span>
+          <span class="model-tier">${item.tier}</span>`;
       }
 
+      modelList.innerHTML = imageOptions.model.map((item, index) => `
+        <li role="option" id="modelOption${index}" data-index="${index}">
+          ${modelName(item)}
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
+        </li>`).join("");
+      let activeModel = 0;
+
+      function closeModelList() {
+        modelList.hidden = true;
+        modelTrigger.setAttribute("aria-expanded", "false");
+        modelTrigger.removeAttribute("aria-activedescendant");
+      }
+
+      function highlightModel(index, keyboard) {
+        activeModel = Math.max(0, Math.min(index, modelList.children.length - 1));
+        modelTrigger.setAttribute("aria-activedescendant", modelList.children[activeModel].id);
+        Array.from(modelList.children).forEach((item, i) => item.classList.toggle("highlight", keyboard && i === activeModel));
+      }
+
+      function openModelList(keyboard) {
+        modelTrigger.focus({ preventScroll: true });
+        modelList.hidden = false;
+        modelTrigger.setAttribute("aria-expanded", "true");
+        const rect = modelTrigger.getBoundingClientRect();
+        modelList.classList.toggle("below", rect.top < modelList.offsetHeight + 16 && innerHeight - rect.bottom > rect.top);
+        highlightModel(modelSelect.selectedIndex, keyboard);
+      }
+
+      function chooseModel(index) {
+        modelSelect.selectedIndex = index;
+        modelSelect.dispatchEvent(new Event("input", { bubbles: true }));
+        modelSelect.dispatchEvent(new Event("change", { bubbles: true }));
+        modelTrigger.focus({ preventScroll: true });
+      }
+
+      function updateModelLabel() {
+        closeModelList();
+        const custom = generationMode === "image";
+        document.querySelector("#modelLabel").htmlFor = custom ? modelTrigger.id : modelSelect.id;
+        modelTrigger.classList.toggle("hidden", !custom);
+        modelSelect.tabIndex = custom ? -1 : 0;
+        modelSelect.setAttribute("aria-hidden", String(custom));
+        modelSelect.title = modelSelect.selectedOptions[0].textContent;
+        if (!custom) return;
+        modelTrigger.setAttribute("aria-description", modelSelect.title);
+        modelTrigger.innerHTML = modelName(imageOptions.model[modelSelect.selectedIndex]);
+        Array.from(modelList.children).forEach((option, index) => {
+          option.setAttribute("aria-selected", String(index === modelSelect.selectedIndex));
+        });
+      }
+
+      modelTrigger.addEventListener("click", () => modelList.hidden ? openModelList(false) : closeModelList());
+      modelList.addEventListener("mousedown", (event) => event.preventDefault());
+      modelList.addEventListener("click", (event) => {
+        const option = event.target.closest("[role=option]");
+        if (option) chooseModel(Number(option.dataset.index));
+      });
+      modelTrigger.addEventListener("keydown", (event) => {
+        const { key } = event;
+        if (key === "Tab") return closeModelList();
+        if (event.ctrlKey || event.metaKey || !["ArrowUp", "ArrowDown", "Home", "End", "Enter", " ", "Escape"].includes(key)) return;
+        event.preventDefault();
+        if (key === "Escape") return closeModelList();
+        if (key === "Enter" || key === " ") {
+          return modelList.hidden ? openModelList(true) : chooseModel(activeModel);
+        }
+        if (modelList.hidden) openModelList(true);
+        if (key === "Home") return highlightModel(0, true);
+        if (key === "End") return highlightModel(modelList.children.length - 1, true);
+        highlightModel(activeModel + (key === "ArrowDown" ? 1 : -1), true);
+      });
+      function dismissModelList(event) {
+        if (!modelList.hidden && !modelTrigger.parentElement.contains(event.target)) closeModelList();
+      }
+      document.addEventListener("pointerdown", dismissModelList);
+      document.addEventListener("focusin", dismissModelList);
+      window.addEventListener("resize", closeModelList);
       modelSelect.addEventListener("change", updateModelLabel);
 
       function updateModeUI() {
